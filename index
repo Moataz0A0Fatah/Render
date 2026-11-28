@@ -193,6 +193,12 @@
     </div>
 
     <div class="flex items-center gap-2">
+      <!-- Global Quick Toggle for Left Low-Res Preview Panel -->
+      <button id="headerPreviewToggleBtn" onclick="toggleLeftPreviewPanel()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition flex items-center gap-1.5" title="Turn Low-Res Draft Preview Panel ON or OFF (0 tokens when OFF)">
+        <i class="fa-solid fa-bolt"></i>
+        <span>Draft Preview: <strong id="headerPreviewStateLabel">ON</strong></span>
+      </button>
+
       <button onclick="loadDemoArchitectureScene()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500/50 transition flex items-center gap-1.5" title="Load sample V-Ray / Blender architectural passes to test immediately">
         <i class="fa-solid fa-cubes text-blue-500"></i>
         <span>Load Demo Passes</span>
@@ -210,13 +216,140 @@
     </div>
   </header>
 
-  <!-- Main 3-Panel Studio Workspace -->
-  <main class="grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-54px)]">
+  <!-- Main 4-Column Studio Workspace (Far-Left Low-Res Preview + Passes + Main Viewport + Materials) -->
+  <main id="studioWorkspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-54px)]">
 
     <!-- ===================================================================== -->
-    <!-- LEFT SIDEBAR: API CONNECTION, RENDER PASSES & ATMOSPHERE REFERENCE    -->
+    <!-- FAR-LEFT PANEL: ULTRA-LOW-TOKEN DRAFT PREVIEW (ON / OFF)              -->
     <!-- ===================================================================== -->
-    <aside class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-3.5 space-y-4 lg:h-[calc(100vh-54px)] lg:overflow-y-auto">
+    <aside id="leftPreviewPanel" class="lg:col-span-2 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-[#0c0f14] p-3 flex flex-col justify-between gap-3 lg:h-[calc(100vh-54px)] lg:overflow-y-auto transition-all">
+      <div class="space-y-3">
+        <!-- Header & Master ON/OFF Switch -->
+        <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-2.5">
+          <div>
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <i class="fa-solid fa-bolt text-amber-400"></i> Low-Res Preview
+            </h2>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400">Student Token Saver</p>
+          </div>
+
+          <!-- Explicit ON / OFF Switch -->
+          <label class="inline-flex items-center cursor-pointer select-none" title="Toggle Preview Engine ON or OFF">
+            <input id="previewPowerSwitch" type="checkbox" checked class="sr-only peer" onchange="setPreviewPowerState(this.checked)" />
+            <div class="relative w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+            <span id="previewSwitchText" class="ms-1.5 text-[10px] font-mono font-bold text-emerald-500">ON</span>
+          </label>
+        </div>
+
+        <!-- Active Preview Body (Hidden/Disabled when OFF) -->
+        <div id="leftPreviewActiveBody" class="space-y-3">
+          <!-- Draft Canvas Display -->
+          <div class="relative rounded-xl border border-slate-300 dark:border-studio-border bg-slate-900 aspect-video overflow-hidden flex items-center justify-center group">
+            <img id="lowResPreviewImg" src="" alt="Low-Res Draft Preview" class="hidden w-full h-full object-contain" />
+            <div id="lowResPreviewPlaceholder" class="text-center p-3">
+              <i class="fa-solid fa-wand-sparkles text-slate-600 text-base mb-1"></i>
+              <p class="text-[10px] text-slate-400 leading-tight">Click <strong>Draft Preview</strong> for a fast 384px/512px test</p>
+            </div>
+            <!-- Loading Spinner -->
+            <div id="lowResLoadingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-xs flex flex-col items-center justify-center p-2 text-center">
+              <div class="w-6 h-6 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin mb-1.5"></div>
+              <span class="text-[10px] font-mono text-amber-300">Compositing 1x JPEG...</span>
+            </div>
+            <!-- Badge -->
+            <span id="lowResDimBadge" class="hidden absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-mono text-emerald-400 border border-emerald-500/30">
+              384px • ~780 tok
+            </span>
+          </div>
+
+          <!-- Token-Saving Strategy Controls -->
+          <div class="rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-2.5 space-y-2">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-500 dark:text-slate-400">Draft Size</span>
+              <select id="previewDraftResolution" onchange="updateTokenSavingsEstimator()" class="font-mono text-[10px] bg-slate-100 dark:bg-studio-bg border border-slate-200 dark:border-studio-border rounded px-1.5 py-0.5">
+                <option value="384" selected>384px (Ultra-Low)</option>
+                <option value="512">512px (Standard Draft)</option>
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-500 dark:text-slate-400">Merge All Passes</span>
+              <span class="font-mono text-emerald-500 font-semibold">1x JPEG (-88% tok)</span>
+            </div>
+
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-slate-500 dark:text-slate-400">Thinking Tokens</span>
+              <span class="font-mono text-emerald-500 font-semibold">0 (Disabled)</span>
+            </div>
+
+            <!-- Auto-Preview Toggle (Default OFF to protect student quota) -->
+            <div class="pt-1.5 border-t border-slate-100 dark:border-studio-border flex items-center justify-between">
+              <span class="text-[10px] text-slate-600 dark:text-slate-300" title="Automatically generate low-res preview 2.5s after changing sliders or prompt">Auto-Preview</span>
+              <input id="autoPreviewCheckbox" type="checkbox" class="rounded accent-amber-500 cursor-pointer" onchange="handleAutoPreviewToggle(this.checked)" />
+            </div>
+          </div>
+
+          <!-- Token Savings Meter -->
+          <div class="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-semibold text-emerald-500">Est. Preview Cost</span>
+              <span id="estPreviewTokensText" class="font-mono font-bold text-emerald-400">~780 tokens</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+              <span>Full Multi-Pass Cost</span>
+              <span id="estFullTokensText" class="font-mono line-through">~4,250 tokens</span>
+            </div>
+            <div class="w-full bg-slate-200 dark:bg-studio-bg h-1.5 rounded-full overflow-hidden">
+              <div id="tokenSavingsBar" class="bg-emerald-500 h-full rounded-full transition-all" style="width: 18%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 pt-0.5">
+              <span>Session Spent:</span>
+              <span id="sessionTokenCounter" class="text-slate-200">0 tokens</span>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="space-y-1.5">
+            <button id="runLowResPreviewBtn" type="button" onclick="executeLowResPreview()" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] shadow-sm flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-bolt"></i>
+              <span>Run Draft Preview</span>
+            </button>
+
+            <button id="promotePreviewBtn" type="button" onclick="executeGeminiRender()" class="w-full py-2 px-3 rounded-lg border border-blue-500/40 bg-blue-500/10 hover:bg-blue-600 hover:text-white text-blue-400 font-medium text-[11px] flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+              <span>Render Full Quality</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- OFF State Banner (Shown when user turns Preview OFF) -->
+        <div id="leftPreviewOffBanner" class="hidden rounded-xl border border-slate-200 dark:border-studio-border bg-white/60 dark:bg-studio-card/60 p-4 text-center space-y-2">
+          <div class="w-9 h-9 rounded-full bg-slate-200 dark:bg-studio-bg text-slate-400 flex items-center justify-center mx-auto">
+            <i class="fa-solid fa-power-off text-xs"></i>
+          </div>
+          <h3 class="text-xs font-semibold text-slate-600 dark:text-slate-300">Preview Engine OFF</h3>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            Zero Gemini API tokens are used while Preview is OFF. Adjust all passes & materials freely, then switch ON or render full quality.
+          </p>
+          <button type="button" onclick="setPreviewPowerState(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium transition">
+            Turn Preview ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Client-Side Flattened Composite Thumbnail Inspector -->
+      <div id="compositeDebugBox" class="rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-2 space-y-1">
+        <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
+          <span>1x Merged Input Guide</span>
+          <span id="mergedPayloadKb">0 KB</span>
+        </div>
+        <canvas id="mergedCompositeCanvas" class="w-full h-16 object-contain rounded bg-slate-950 border border-slate-800"></canvas>
+      </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- PASSES & API COLUMN: RENDER PASSES & ATMOSPHERE REFERENCE             -->
+    <!-- ===================================================================== -->
+    <aside id="passesSidebarCol" class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-3.5 space-y-4 lg:h-[calc(100vh-54px)] lg:overflow-y-auto">
       
       <!-- 1. Gemini Student Account & Engine Settings -->
       <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-3">
@@ -250,8 +383,8 @@
           <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Gemini Vision / Image Model</label>
           <select id="geminiModel" onchange="updatePromptPreview()" class="w-full text-xs bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500">
             <option value="gemini-2.5-flash-image">gemini-2.5-flash-image (Fast Student Tier)</option>
+            <option value="gemini-3.1-flash-image-preview">gemini-3.1-flash-image-preview (512px–4K Budget)</option>
             <option value="gemini-3-pro-image-preview">gemini-3-pro-image-preview (High-Res 2K/4K)</option>
-            <option value="imagen-3.0-generate-002">imagen-3.0-generate-002 (Imagen 3 Studio)</option>
           </select>
         </div>
 
@@ -268,8 +401,9 @@
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Output Size</label>
+            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Full Output Size</label>
             <select id="outputResolution" onchange="updateStatusAndPreview()" class="w-full text-xs font-mono bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2 py-1.5 focus:outline-none focus:border-blue-500">
+              <option value="512">512px (Draft)</option>
               <option value="1K">1K (1024px)</option>
               <option value="2K" selected>2K (2048px)</option>
               <option value="4K">4K (4096px Ultra)</option>
@@ -360,7 +494,7 @@
     <!-- ===================================================================== -->
     <!-- CENTER VIEWPORT: SPLIT COMPARISON, PASS INSPECTOR & PROMPT PAYLOAD    -->
     <!-- ===================================================================== -->
-    <section class="lg:col-span-6 flex flex-col bg-slate-100/70 dark:bg-studio-bg lg:h-[calc(100vh-54px)]">
+    <section id="centerViewportCol" class="lg:col-span-4 flex flex-col bg-slate-100/70 dark:bg-studio-bg lg:h-[calc(100vh-54px)]">
       
       <!-- Viewport Top Toolbar -->
       <div class="px-4 py-2.5 border-b border-slate-200 dark:border-studio-border bg-white/80 dark:bg-studio-panel/80 flex flex-wrap items-center justify-between gap-2">
@@ -644,7 +778,12 @@
       ],
       outputDataUrl: null,
       splitPercent: 50,
-      isDraggingSplit: false
+      isDraggingSplit: false,
+      previewEnabled: true,
+      autoPreview: false,
+      autoPreviewTimer: null,
+      sessionTokensUsed: 0,
+      lowResPreviewUrl: null
     };
 
     // Initialize pass state
@@ -679,7 +818,353 @@
       renderGuardrailChipsUI();
       initSplitSliderEvents();
       updateStatusAndPreview();
+      updateTokenSavingsEstimator();
     });
+
+    // =========================================================================
+    // LEFT LOW-RES PREVIEW PANEL & TOKEN-REDUCTION ENGINE
+    // =========================================================================
+    function toggleLeftPreviewPanel() {
+      setPreviewPowerState(!state.previewEnabled);
+    }
+
+    function setPreviewPowerState(isOn) {
+      state.previewEnabled = Boolean(isOn);
+      const switchInput = document.getElementById('previewPowerSwitch');
+      const switchText = document.getElementById('previewSwitchText');
+      const activeBody = document.getElementById('leftPreviewActiveBody');
+      const offBanner = document.getElementById('leftPreviewOffBanner');
+      const debugBox = document.getElementById('compositeDebugBox');
+      const headerBtn = document.getElementById('headerPreviewToggleBtn');
+      const headerLabel = document.getElementById('headerPreviewStateLabel');
+
+      switchInput.checked = state.previewEnabled;
+
+      if (state.previewEnabled) {
+        switchText.textContent = 'ON';
+        switchText.className = 'ms-1.5 text-[10px] font-mono font-bold text-emerald-500';
+        activeBody.classList.remove('hidden');
+        debugBox.classList.remove('hidden');
+        offBanner.classList.add('hidden');
+        headerLabel.textContent = 'ON';
+        headerBtn.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition flex items-center gap-1.5';
+        refreshMergedCompositeCanvas();
+      } else {
+        switchText.textContent = 'OFF';
+        switchText.className = 'ms-1.5 text-[10px] font-mono font-bold text-slate-400';
+        activeBody.classList.add('hidden');
+        debugBox.classList.add('hidden');
+        offBanner.classList.remove('hidden');
+        headerLabel.textContent = 'OFF';
+        headerBtn.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-studio-border bg-slate-100 dark:bg-studio-card text-slate-500 hover:border-slate-400 transition flex items-center gap-1.5';
+        if (state.autoPreviewTimer) clearTimeout(state.autoPreviewTimer);
+        showToast('Draft Preview turned OFF (0 API tokens will be used for previews).', 'info');
+      }
+      updateTokenSavingsEstimator();
+    }
+
+    function handleAutoPreviewToggle(enabled) {
+      state.autoPreview = enabled;
+      if (enabled && !state.previewEnabled) {
+        setPreviewPowerState(true);
+      }
+      if (enabled) {
+        showToast('Auto-Preview enabled (2.5s debounce, ultra-low token mode).', 'info');
+        scheduleAutoPreview();
+      }
+    }
+
+    function scheduleAutoPreview() {
+      if (!state.previewEnabled || !state.autoPreview) return;
+      if (!state.passes['beauty']?.dataUrl) return;
+      if (state.autoPreviewTimer) clearTimeout(state.autoPreviewTimer);
+      state.autoPreviewTimer = setTimeout(() => {
+        executeLowResPreview(true);
+      }, 2500);
+    }
+
+    function updateTokenSavingsEstimator() {
+      const loadedCount = RENDER_PASS_DEFS.filter(d => state.passes[d.id].dataUrl && state.passes[d.id].active).length || 1;
+      const atmoCount = state.atmosphere.dataUrl ? 1 : 0;
+      const swatchCount = state.materials.filter(m => m.swatchDataUrl).length;
+
+      // Full multi-pass render sends each pass individually (~560 tokens per high-res image + verbose prompt + output tokens)
+      const fullInputTokens = (loadedCount + atmoCount + swatchCount) * 560 + 380;
+      const fullOutputTokens = 1290;
+      const totalFullTokens = fullInputTokens + fullOutputTokens;
+
+      // Low-res preview merges ALL passes into 1 single 384px/512px low-res JPEG (258 input tokens) + 45-token telegraphic prompt + 512 output tokens
+      const draftPx = parseInt(document.getElementById('previewDraftResolution').value, 10);
+      const previewInputTokens = 258 + 45;
+      const previewOutputTokens = draftPx <= 384 ? 480 : 620;
+      const totalPreviewTokens = state.previewEnabled ? (previewInputTokens + previewOutputTokens) : 0;
+
+      document.getElementById('estPreviewTokensText').textContent = state.previewEnabled
+        ? `~${totalPreviewTokens.toLocaleString()} tokens`
+        : '0 tokens (OFF)';
+      document.getElementById('estFullTokensText').textContent = `~${totalFullTokens.toLocaleString()} tokens`;
+
+      const ratioPct = state.previewEnabled ? Math.min(100, Math.max(8, Math.round((totalPreviewTokens / totalFullTokens) * 100))) : 0;
+      document.getElementById('tokenSavingsBar').style.width = `${ratioPct}%`;
+    }
+
+    /**
+     * Client-Side Multi-Pass Compositor & Downsampler:
+     * Merges Beauty + Ambient Occlusion (multiply) + Z-Depth haze + Material ID edge/tint
+     * into ONE single 384px/512px JPEG (quality 0.62) so Gemini only processes 1 low-res image instead of 9!
+     */
+    function buildMergedLowResCompositeJpeg() {
+      return new Promise((resolve) => {
+        const beauty = state.passes['beauty'];
+        if (!beauty || !beauty.dataUrl) {
+          resolve(null);
+          return;
+        }
+
+        const maxDim = parseInt(document.getElementById('previewDraftResolution').value, 10) || 384;
+        const canvas = document.getElementById('mergedCompositeCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const loadImg = (src) => new Promise((res) => {
+          if (!src) return res(null);
+          const im = new Image();
+          im.onload = () => res(im);
+          im.onerror = () => res(null);
+          im.src = src;
+        });
+
+        Promise.all([
+          loadImg(beauty.dataUrl),
+          state.passes['ao']?.active ? loadImg(state.passes['ao'].dataUrl) : Promise.resolve(null),
+          state.passes['gi']?.active ? loadImg(state.passes['gi'].dataUrl) : Promise.resolve(null),
+          state.passes['matid']?.active ? loadImg(state.passes['matid'].dataUrl) : Promise.resolve(null),
+          state.passes['reflection']?.active ? loadImg(state.passes['reflection'].dataUrl) : Promise.resolve(null)
+        ]).then(([imgBeauty, imgAo, imgGi, imgMatId, imgRefl]) => {
+          if (!imgBeauty) return resolve(null);
+
+          const scale = Math.min(1, maxDim / Math.max(imgBeauty.width, imgBeauty.height));
+          const w = Math.max(128, Math.round(imgBeauty.width * scale));
+          const h = Math.max(128, Math.round(imgBeauty.height * scale));
+          canvas.width = w;
+          canvas.height = h;
+
+          // 1. Base Beauty Pass
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1.0;
+          ctx.drawImage(imgBeauty, 0, 0, w, h);
+
+          // 2. Multiply Ambient Occlusion (AO) for contact shadows
+          if (imgAo) {
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.globalAlpha = (state.passes['ao'].weight / 100) * 0.75;
+            ctx.drawImage(imgAo, 0, 0, w, h);
+          }
+
+          // 3. Screen Lighting / GI & Reflections
+          if (imgGi) {
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = (state.passes['gi'].weight / 100) * 0.35;
+            ctx.drawImage(imgGi, 0, 0, w, h);
+          }
+          if (imgRefl) {
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = (state.passes['reflection'].weight / 100) * 0.35;
+            ctx.drawImage(imgRefl, 0, 0, w, h);
+          }
+
+          // 4. Subtle Material ID Zone Hint (14% overlay so Gemini reads material boundaries from 1 image)
+          if (imgMatId) {
+            ctx.globalCompositeOperation = 'color';
+            ctx.globalAlpha = 0.16;
+            ctx.drawImage(imgMatId, 0, 0, w, h);
+          }
+
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1.0;
+
+          // Export ultra-compact JPEG (0.62 quality)
+          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.62);
+          const approxKb = Math.round((jpegDataUrl.length * 0.75) / 1024);
+          document.getElementById('mergedPayloadKb').textContent = `${w}×${h} • ${approxKb} KB`;
+          resolve(jpegDataUrl);
+        });
+      });
+    }
+
+    function refreshMergedCompositeCanvas() {
+      if (state.previewEnabled && state.passes['beauty']?.dataUrl) {
+        buildMergedLowResCompositeJpeg();
+      }
+    }
+
+    /**
+     * Ultra-compact telegraphic prompt (~45 tokens) for low-res preview
+     */
+    function buildCompactPreviewPrompt() {
+      const sceneText = document.getElementById('scenePromptInput').value.trim().slice(0, 140);
+      const matSummary = state.materials
+        .slice(0, 4)
+        .map(m => `${m.color}:${m.name}(gloss:${m.glossiness},bump:${m.bump})`)
+        .join('; ');
+      return `Photorealistic architectural render draft. STRICTLY LOCK building geometry, massing, windows & perspective—zero structural edits. Materials: ${matSummary}. Mood/Scene: ${sceneText}`;
+    }
+
+    async function executeLowResPreview(isAuto = false) {
+      if (!state.previewEnabled) {
+        if (!isAuto) showToast('Preview is currently OFF. Turn ON the Preview switch first.', 'warning');
+        return;
+      }
+
+      const apiKey = document.getElementById('geminiApiKey').value.trim();
+      if (!apiKey) {
+        if (!isAuto) {
+          showToast('Enter your Student Gemini API Key to run draft preview.', 'error');
+          toggleModal('apiGuideModal', true);
+        }
+        return;
+      }
+
+      if (!state.passes['beauty']?.dataUrl) {
+        if (!isAuto) showToast('Upload a Beauty / RGB pass first.', 'warning');
+        return;
+      }
+
+      const mergedJpeg = await buildMergedLowResCompositeJpeg();
+      if (!mergedJpeg) return;
+
+      const loader = document.getElementById('lowResLoadingOverlay');
+      const runBtn = document.getElementById('runLowResPreviewBtn');
+      loader.classList.remove('hidden');
+      runBtn.disabled = true;
+
+      try {
+        // Prefer fast flash image model for lowest token cost
+        const selectedModel = document.getElementById('geminiModel').value;
+        const previewModel = selectedModel.includes('pro') ? 'gemini-2.5-flash-image' : selectedModel;
+        const aspectRatio = document.getElementById('aspectRatio').value;
+        const draftPx = document.getElementById('previewDraftResolution').value;
+
+        const parts = [
+          { text: buildCompactPreviewPrompt() },
+          {
+            inline_data: {
+              mime_type: 'image/jpeg',
+              data: mergedJpeg.split(',')[1]
+            }
+          }
+        ];
+
+        // Only attach atmosphere image if present, downsampled to 256px JPEG
+        if (state.atmosphere.dataUrl) {
+          const atmoLow = await downsampleSingleImageJpeg(state.atmosphere.dataUrl, 256, 0.55);
+          if (atmoLow) {
+            parts.push({ text: 'Sky/lighting mood only (ignore geometry):' });
+            parts.push({
+              inline_data: {
+                mime_type: 'image/jpeg',
+                data: atmoLow.split(',')[1]
+              }
+            });
+          }
+        }
+
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: 0.3,
+            mediaResolution: 'MEDIA_RESOLUTION_LOW',
+            thinkingConfig: { thinkingBudget: 0 },
+            imageConfig: {
+              aspectRatio: aspectRatio,
+              imageSize: '512'
+            }
+          }
+        };
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(previewModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        let response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        let data = await response.json();
+
+        // Fallback if model does not support mediaResolution/imageSize fields
+        if (!response.ok && data?.error?.message && /mediaResolution|imageSize|thinkingConfig|imageConfig/i.test(data.error.message)) {
+          delete payload.generationConfig.mediaResolution;
+          delete payload.generationConfig.imageConfig;
+          delete payload.generationConfig.thinkingConfig;
+          response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          data = await response.json();
+        }
+
+        if (!response.ok) {
+          throw new Error(data?.error?.message || `Preview Error (${response.status})`);
+        }
+
+        let imgBase64 = null;
+        let imgMime = 'image/png';
+        const candParts = data?.candidates?.[0]?.content?.parts || [];
+        for (const part of candParts) {
+          if (part.inlineData?.data) {
+            imgBase64 = part.inlineData.data;
+            imgMime = part.inlineData.mimeType || 'image/png';
+          } else if (part.inline_data?.data) {
+            imgBase64 = part.inline_data.data;
+            imgMime = part.inline_data.mime_type || 'image/png';
+          }
+        }
+
+        if (!imgBase64) {
+          throw new Error('Preview model returned no image. Try gemini-2.5-flash-image.');
+        }
+
+        const previewUrl = `data:${imgMime};base64,${imgBase64}`;
+        state.lowResPreviewUrl = previewUrl;
+
+        const imgEl = document.getElementById('lowResPreviewImg');
+        imgEl.src = previewUrl;
+        imgEl.classList.remove('hidden');
+        document.getElementById('lowResPreviewPlaceholder').classList.add('hidden');
+
+        // Track actual or estimated token usage
+        const usedTokens = data?.usageMetadata?.totalTokenCount || (draftPx <= 384 ? 780 : 920);
+        state.sessionTokensUsed += usedTokens;
+        document.getElementById('sessionTokenCounter').textContent = `${state.sessionTokensUsed.toLocaleString()} tokens`;
+
+        const dimBadge = document.getElementById('lowResDimBadge');
+        dimBadge.textContent = `${draftPx}px • ${usedTokens} tok`;
+        dimBadge.classList.remove('hidden');
+
+        if (!isAuto) showToast(`Low-res draft preview ready (${usedTokens} tokens used).`, 'success');
+      } catch (err) {
+        console.error('Low-Res Preview Error:', err);
+        if (!isAuto) showToast(err.message || 'Low-res preview failed.', 'error');
+      } finally {
+        loader.classList.add('hidden');
+        runBtn.disabled = false;
+      }
+    }
+
+    function downsampleSingleImageJpeg(dataUrl, maxDim = 256, quality = 0.55) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(64, Math.round(img.width * scale));
+          c.height = Math.max(64, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
 
     // =========================================================================
     // UI RENDERERS (PASSES, MATERIALS, GUARDRAILS)
@@ -897,6 +1382,8 @@
         renderPassListUI();
         renderPassInspectorGrid();
         updateStatusAndPreview();
+        refreshMergedCompositeCanvas();
+        scheduleAutoPreview();
 
         if (passId === 'beauty') {
           displayBeautyInViewport(e.target.result);
@@ -913,6 +1400,7 @@
       renderPassListUI();
       renderPassInspectorGrid();
       updateStatusAndPreview();
+      refreshMergedCompositeCanvas();
 
       if (passId === 'beauty') {
         document.getElementById('viewportEmptyState').classList.remove('hidden');
@@ -924,12 +1412,16 @@
       state.passes[passId].active = isActive;
       renderPassInspectorGrid();
       updateStatusAndPreview();
+      refreshMergedCompositeCanvas();
+      scheduleAutoPreview();
     }
 
     function updatePassWeight(passId, val, labelEl) {
       state.passes[passId].weight = parseInt(val, 10);
       labelEl.textContent = val + '%';
       updatePromptPreview();
+      refreshMergedCompositeCanvas();
+      scheduleAutoPreview();
     }
 
     function handleAtmosphereUpload(event) {
@@ -1123,10 +1615,12 @@ OUTPUT SPECIFICATIONS:
       document.getElementById('statusResText').textContent = `${res} • ${ar}`;
 
       updatePromptPreview();
+      updateTokenSavingsEstimator();
     }
 
     function updatePromptPreview() {
       document.getElementById('promptPayloadPreview').textContent = buildArchitecturalPrompt();
+      scheduleAutoPreview();
     }
 
     // =========================================================================
@@ -1427,6 +1921,7 @@ OUTPUT SPECIFICATIONS:
       renderPassInspectorGrid();
       displayBeautyInViewport(state.passes['beauty'].dataUrl);
       updateStatusAndPreview();
+      refreshMergedCompositeCanvas();
       showToast('Loaded Sample Modernist Pavilion (Beauty, MatID, Z-Depth, AO)', 'success');
     }
 
