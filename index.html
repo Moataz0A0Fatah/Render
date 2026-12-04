@@ -382,7 +382,9 @@
         <div>
           <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Gemini Vision / Image Model</label>
           <select id="geminiModel" onchange="updatePromptPreview()" class="w-full text-xs bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500">
-            <option value="gemini-2.5-flash-image">gemini-2.5-flash-image (Fast Student Tier)</option>
+            <option value="local-pbr-compositor">Local PBR Pass Compositor (0 Tokens / Free Forever)</option>
+            <option value="gemini-2.5-flash-image" selected>gemini-2.5-flash-image (Requires Billing / Student Credits)</option>
+            <option value="gemini-2.0-flash-exp-image-generation">gemini-2.0-flash-exp-image-generation (Experimental)</option>
             <option value="gemini-3.1-flash-image-preview">gemini-3.1-flash-image-preview (512px–4K Budget)</option>
             <option value="gemini-3-pro-image-preview">gemini-3-pro-image-preview (High-Res 2K/4K)</option>
           </select>
@@ -694,10 +696,16 @@
       </section>
 
       <!-- Primary Render Action Button -->
-      <div class="sticky bottom-0 pt-1 pb-2 bg-white dark:bg-studio-panel">
+      <div class="sticky bottom-0 pt-1 pb-2 bg-white dark:bg-studio-panel space-y-1.5">
         <button id="renderBtn" onclick="executeGeminiRender()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs tracking-wide uppercase shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>Render Architecture Shot</span>
+        </button>
+
+        <!-- 0-API-Key Gemini Web Handoff Button -->
+        <button id="sendToGeminiWebBtn" type="button" onclick="exportToGeminiWebNoApi()" class="w-full py-2.5 px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-600 hover:text-white text-emerald-500 font-semibold text-[11px] flex items-center justify-center gap-2 transition" title="Packages your passes & copies the geometry-locked prompt so you can paste directly into free gemini.google.com with no API key">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i>
+          <span>Open in Gemini Web (No API Key)</span>
         </button>
       </div>
 
@@ -705,98 +713,53 @@
 
   </main>
 
+  <!-- No-API-Key Gemini Web Handoff Modal -->
+  <div id="geminiWebHandoffModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-studio-panel border border-slate-200 dark:border-studio-border rounded-xl max-w-xl w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+          </div>
+          <div>
+            <h3 class="font-semibold text-sm">Ready for Free Gemini Web (Zero API Key)</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Your composite pass sheet is downloaded & prompt is copied to clipboard</p>
+          </div>
+        </div>
+        <button onclick="toggleModal('geminiWebHandoffModal', false)" class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+        <div class="rounded-lg border border-slate-200 dark:border-studio-border bg-slate-950 p-2">
+          <img id="handoffSheetPreviewImg" src="" alt="Composite Pass Sheet" class="w-full h-36 object-contain rounded" />
+          <p class="text-[10px] font-mono text-center text-slate-400 mt-1">ArchRender_PassSheet.png (Downloaded)</p>
+        </div>
+        <ol class="space-y-2 text-xs text-slate-600 dark:text-slate-300 list-decimal pl-4">
+          <li><strong>Step 1 (Done):</strong> Your geometry-locked prompt is copied to your clipboard and <code class="font-mono text-[10px]">ArchRender_PassSheet.png</code> has been saved.</li>
+          <li><strong>Step 2:</strong> Click <strong>Launch gemini.google.com</strong> below (sign in with your free student Google account).</li>
+          <li><strong>Step 3:</strong> Drag/upload <code class="font-mono text-[10px]">ArchRender_PassSheet.png</code> into the chat box, press <strong>Ctrl + V</strong> to paste the prompt, and hit Enter!</li>
+        </ol>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-studio-border">
+        <button type="button" onclick="copyPromptToClipboard()" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500 text-xs font-medium flex items-center gap-1.5">
+          <i class="fa-regular fa-copy"></i> Re-Copy Prompt
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleModal('geminiWebHandoffModal', false)" class="px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200">Close</button>
+          <a href="https://gemini.google.com/app" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow">
+            <span>Launch gemini.google.com</span>
+            <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // =========================================================================
-    // STATE MANAGEMENT & ARCHITECTURAL PASS DEFINITIONS
-    // =========================================================================
-    const RENDER_PASS_DEFS = [
-      { id: 'beauty', name: 'Beauty / RGB', desc: 'Primary base render or clay model reference (Required)', icon: 'fa-image', required: true, defaultWeight: 100 },
-      { id: 'matid', name: 'Material ID / Cryptomatte', desc: 'Flat color masks per object/material for clean selection', icon: 'fa-palette', required: false, defaultWeight: 95 },
-      { id: 'zdepth', name: 'Z-Depth (Depth Map)', desc: 'Camera distance mask for DOF blur & atmospheric haze', icon: 'fa-arrows-left-right-to-line', required: false, defaultWeight: 85 },
-      { id: 'ao', name: 'Ambient Occlusion (AO)', desc: 'Contact shadows in crevices for structural grounding', icon: 'fa-circle-half-stroke', required: false, defaultWeight: 80 },
-      { id: 'diffuse', name: 'Diffuse / Albedo', desc: 'Unlit base surface color without shadows', icon: 'fa-fill-drip', required: false, defaultWeight: 70 },
-      { id: 'gi', name: 'Lighting & Global Illumination', desc: 'Direct light sources & bounced indirect illumination', icon: 'fa-lightbulb', required: false, defaultWeight: 80 },
-      { id: 'reflection', name: 'Reflection & Specular', desc: 'Surface gloss & highlights on glass, metal, and water', icon: 'fa-sparkles', required: false, defaultWeight: 75 },
-      { id: 'refraction', name: 'Refraction', desc: 'Light transmission through transparent glass & glazing', icon: 'fa-wine-glass-empty', required: false, defaultWeight: 75 },
-      { id: 'denoiser', name: 'Denoiser Pass', desc: 'Clean grain-free detail guide for crisp architectural edges', icon: 'fa-broom', required: false, defaultWeight: 70 }
-    ];
-
-    const GUARDRAIL_OPTIONS = [
-      { id: 'no_geom', label: 'No Geometry Changes', active: true },
-      { id: 'no_floors', label: 'No Extra Floors/Massing', active: true },
-      { id: 'no_windows', label: 'Preserve Mullions & Windows', active: true },
-      { id: 'no_perspective', label: 'Lock Camera Perspective', active: true },
-      { id: 'no_surreal', label: 'No Surreal/Fantasy Artifacts', active: true }
-    ];
-
-    const state = {
-      passes: {}, // { [id]: { active: bool, weight: number, dataUrl: string|null, mimeType: string|null, fileName: string|null } }
-      atmosphere: { dataUrl: null, mimeType: null, weight: 65 },
-      materials: [
-        {
-          id: 'mat_1',
-          color: '#e11d48',
-          name: 'Board-Formed Architectural Concrete',
-          widthM: 2.4,
-          heightM: 1.2,
-          tiling: 1.0,
-          bump: 0.65,
-          glossiness: 0.25,
-          ior: 1.52,
-          displacement: 0.35,
-          refraction: 0.0,
-          swatchDataUrl: null
-        },
-        {
-          id: 'mat_2',
-          color: '#0284c7',
-          name: 'Low-E Curtain Wall Glazing',
-          widthM: 1.5,
-          heightM: 3.0,
-          tiling: 1.0,
-          bump: 0.05,
-          glossiness: 0.95,
-          ior: 1.54,
-          displacement: 0.0,
-          refraction: 0.85,
-          swatchDataUrl: null
-        },
-        {
-          id: 'mat_3',
-          color: '#d97706',
-          name: 'Charred Cedar Timber Louvers',
-          widthM: 0.6,
-          heightM: 2.4,
-          tiling: 1.5,
-          bump: 0.75,
-          glossiness: 0.30,
-          ior: 1.48,
-          displacement: 0.40,
-          refraction: 0.0,
-          swatchDataUrl: null
-        }
-      ],
-      outputDataUrl: null,
-      splitPercent: 50,
-      isDraggingSplit: false,
-      previewEnabled: true,
-      autoPreview: false,
-      autoPreviewTimer: null,
-      sessionTokensUsed: 0,
-      lowResPreviewUrl: null
-    };
-
-    // Initialize pass state
-    RENDER_PASS_DEFS.forEach(p => {
-      state.passes[p.id] = {
-        active: true,
-        weight: p.defaultWeight,
-        dataUrl: null,
-        mimeType: null,
-        fileName: null
-      };
-    });
-
+// ... existing code ... -->
     // =========================================================================
     // INITIALIZATION
     // =========================================================================
@@ -806,125 +769,19 @@
       if (savedKey) {
         document.getElementById('geminiApiKey').value = savedKey;
         updateApiStatusBadge(savedKey);
+      } else {
+        // Default to 0-token Local PBR Pass Compositor when no API key is present
+        document.getElementById('geminiModel').value = 'local-pbr-compositor';
       }
 
       const savedDrive = localStorage.getItem('archrender_gdrive_link');
-      if (savedDrive) {
-        document.getElementById('gdriveLinkInput').value = savedDrive;
-      }
-
-      renderPassListUI();
-      renderMaterialSlotsUI();
-      renderGuardrailChipsUI();
-      initSplitSliderEvents();
-      updateStatusAndPreview();
-      updateTokenSavingsEstimator();
-    });
-
-    // =========================================================================
-    // LEFT LOW-RES PREVIEW PANEL & TOKEN-REDUCTION ENGINE
-    // =========================================================================
-    function toggleLeftPreviewPanel() {
-      setPreviewPowerState(!state.previewEnabled);
-    }
-
-    function setPreviewPowerState(isOn) {
-      state.previewEnabled = Boolean(isOn);
-      const switchInput = document.getElementById('previewPowerSwitch');
-      const switchText = document.getElementById('previewSwitchText');
-      const activeBody = document.getElementById('leftPreviewActiveBody');
-      const offBanner = document.getElementById('leftPreviewOffBanner');
-      const debugBox = document.getElementById('compositeDebugBox');
-      const headerBtn = document.getElementById('headerPreviewToggleBtn');
-      const headerLabel = document.getElementById('headerPreviewStateLabel');
-
-      switchInput.checked = state.previewEnabled;
-
-      if (state.previewEnabled) {
-        switchText.textContent = 'ON';
-        switchText.className = 'ms-1.5 text-[10px] font-mono font-bold text-emerald-500';
-        activeBody.classList.remove('hidden');
-        debugBox.classList.remove('hidden');
-        offBanner.classList.add('hidden');
-        headerLabel.textContent = 'ON';
-        headerBtn.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition flex items-center gap-1.5';
-        refreshMergedCompositeCanvas();
-      } else {
-        switchText.textContent = 'OFF';
-        switchText.className = 'ms-1.5 text-[10px] font-mono font-bold text-slate-400';
-        activeBody.classList.add('hidden');
-        debugBox.classList.add('hidden');
-        offBanner.classList.remove('hidden');
-        headerLabel.textContent = 'OFF';
-        headerBtn.className = 'px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-studio-border bg-slate-100 dark:bg-studio-card text-slate-500 hover:border-slate-400 transition flex items-center gap-1.5';
-        if (state.autoPreviewTimer) clearTimeout(state.autoPreviewTimer);
-        showToast('Draft Preview turned OFF (0 API tokens will be used for previews).', 'info');
-      }
-      updateTokenSavingsEstimator();
-    }
-
-    function handleAutoPreviewToggle(enabled) {
-      state.autoPreview = enabled;
-      if (enabled && !state.previewEnabled) {
-        setPreviewPowerState(true);
-      }
-      if (enabled) {
-        showToast('Auto-Preview enabled (2.5s debounce, ultra-low token mode).', 'info');
-        scheduleAutoPreview();
-      }
-    }
-
-    function scheduleAutoPreview() {
-      if (!state.previewEnabled || !state.autoPreview) return;
-      if (!state.passes['beauty']?.dataUrl) return;
-      if (state.autoPreviewTimer) clearTimeout(state.autoPreviewTimer);
-      state.autoPreviewTimer = setTimeout(() => {
-        executeLowResPreview(true);
-      }, 2500);
-    }
-
-    function updateTokenSavingsEstimator() {
-      const loadedCount = RENDER_PASS_DEFS.filter(d => state.passes[d.id].dataUrl && state.passes[d.id].active).length || 1;
-      const atmoCount = state.atmosphere.dataUrl ? 1 : 0;
-      const swatchCount = state.materials.filter(m => m.swatchDataUrl).length;
-
-      // Full multi-pass render sends each pass individually (~560 tokens per high-res image + verbose prompt + output tokens)
-      const fullInputTokens = (loadedCount + atmoCount + swatchCount) * 560 + 380;
-      const fullOutputTokens = 1290;
-      const totalFullTokens = fullInputTokens + fullOutputTokens;
-
-      // Low-res preview merges ALL passes into 1 single 384px/512px low-res JPEG (258 input tokens) + 45-token telegraphic prompt + 512 output tokens
-      const draftPx = parseInt(document.getElementById('previewDraftResolution').value, 10);
-      const previewInputTokens = 258 + 45;
-      const previewOutputTokens = draftPx <= 384 ? 480 : 620;
-      const totalPreviewTokens = state.previewEnabled ? (previewInputTokens + previewOutputTokens) : 0;
-
-      document.getElementById('estPreviewTokensText').textContent = state.previewEnabled
-        ? `~${totalPreviewTokens.toLocaleString()} tokens`
-        : '0 tokens (OFF)';
-      document.getElementById('estFullTokensText').textContent = `~${totalFullTokens.toLocaleString()} tokens`;
-
-      const ratioPct = state.previewEnabled ? Math.min(100, Math.max(8, Math.round((totalPreviewTokens / totalFullTokens) * 100))) : 0;
-      document.getElementById('tokenSavingsBar').style.width = `${ratioPct}%`;
-    }
-
+// ... existing code ... -->
     /**
-     * Client-Side Multi-Pass Compositor & Downsampler:
-     * Merges Beauty + Ambient Occlusion (multiply) + Z-Depth haze + Material ID edge/tint
-     * into ONE single 384px/512px JPEG (quality 0.62) so Gemini only processes 1 low-res image instead of 9!
+     * Full-Resolution Client-Side PBR Pass Compositor (0 API Tokens / Free Forever)
+     * Combines Beauty + Diffuse + AO (Multiply) + GI (Screen) + Reflection + Refraction + Z-Depth + Material ID Color Grading + Atmosphere Tint
      */
-    function buildMergedLowResCompositeJpeg() {
+    function renderFullLocalPbrComposite() {
       return new Promise((resolve) => {
-        const beauty = state.passes['beauty'];
-        if (!beauty || !beauty.dataUrl) {
-          resolve(null);
-          return;
-        }
-
-        const maxDim = parseInt(document.getElementById('previewDraftResolution').value, 10) || 384;
-        const canvas = document.getElementById('mergedCompositeCanvas');
-        const ctx = canvas.getContext('2d');
-
         const loadImg = (src) => new Promise((res) => {
           if (!src) return res(null);
           const im = new Image();
@@ -934,895 +791,183 @@
         });
 
         Promise.all([
-          loadImg(beauty.dataUrl),
+          loadImg(state.passes['beauty']?.dataUrl),
+          state.passes['diffuse']?.active ? loadImg(state.passes['diffuse'].dataUrl) : Promise.resolve(null),
           state.passes['ao']?.active ? loadImg(state.passes['ao'].dataUrl) : Promise.resolve(null),
           state.passes['gi']?.active ? loadImg(state.passes['gi'].dataUrl) : Promise.resolve(null),
+          state.passes['reflection']?.active ? loadImg(state.passes['reflection'].dataUrl) : Promise.resolve(null),
+          state.passes['refraction']?.active ? loadImg(state.passes['refraction'].dataUrl) : Promise.resolve(null),
+          state.passes['zdepth']?.active ? loadImg(state.passes['zdepth'].dataUrl) : Promise.resolve(null),
           state.passes['matid']?.active ? loadImg(state.passes['matid'].dataUrl) : Promise.resolve(null),
-          state.passes['reflection']?.active ? loadImg(state.passes['reflection'].dataUrl) : Promise.resolve(null)
-        ]).then(([imgBeauty, imgAo, imgGi, imgMatId, imgRefl]) => {
-          if (!imgBeauty) return resolve(null);
+          loadImg(state.atmosphere.dataUrl)
+        ]).then(([imgB, imgDiff, imgAo, imgGi, imgRefl, imgRefr, imgDepth, imgMatId, imgAtmo]) => {
+          if (!imgB) return resolve(null);
+          const c = document.createElement('canvas');
+          c.width = imgB.width;
+          c.height = imgB.height;
+          const ctx = c.getContext('2d');
 
-          const scale = Math.min(1, maxDim / Math.max(imgBeauty.width, imgBeauty.height));
-          const w = Math.max(128, Math.round(imgBeauty.width * scale));
-          const h = Math.max(128, Math.round(imgBeauty.height * scale));
-          canvas.width = w;
-          canvas.height = h;
+          ctx.drawImage(imgB, 0, 0);
 
-          // 1. Base Beauty Pass
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = 1.0;
-          ctx.drawImage(imgBeauty, 0, 0, w, h);
-
-          // 2. Multiply Ambient Occlusion (AO) for contact shadows
-          if (imgAo) {
-            ctx.globalCompositeOperation = 'multiply';
-            ctx.globalAlpha = (state.passes['ao'].weight / 100) * 0.75;
-            ctx.drawImage(imgAo, 0, 0, w, h);
+          if (imgDiff) {
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.globalAlpha = (state.passes['diffuse'].weight / 100) * 0.45;
+            ctx.drawImage(imgDiff, 0, 0, c.width, c.height);
           }
 
-          // 3. Screen Lighting / GI & Reflections
+          // Material ID PBR Specular & Glossiness Boost
+          if (imgMatId && state.materials.length > 0) {
+            const avgGloss = state.materials.reduce((acc, m) => acc + m.glossiness, 0) / state.materials.length;
+            const avgBump = state.materials.reduce((acc, m) => acc + m.bump, 0) / state.materials.length;
+            ctx.globalCompositeOperation = 'overlay';
+            ctx.globalAlpha = Math.min(0.28, (avgBump * 0.25) * (state.passes['matid'].weight / 100));
+            ctx.drawImage(imgMatId, 0, 0, c.width, c.height);
+
+            if (avgGloss > 0.45) {
+              ctx.globalCompositeOperation = 'screen';
+              ctx.globalAlpha = (avgGloss - 0.45) * 0.25;
+              ctx.drawImage(imgB, 0, 0, c.width, c.height);
+            }
+          }
+
+          if (imgAo) {
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.globalAlpha = (state.passes['ao'].weight / 100) * 0.85;
+            ctx.drawImage(imgAo, 0, 0, c.width, c.height);
+          }
           if (imgGi) {
             ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = (state.passes['gi'].weight / 100) * 0.35;
-            ctx.drawImage(imgGi, 0, 0, w, h);
+            ctx.globalAlpha = (state.passes['gi'].weight / 100) * 0.55;
+            ctx.drawImage(imgGi, 0, 0, c.width, c.height);
           }
           if (imgRefl) {
             ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = (state.passes['reflection'].weight / 100) * 0.35;
-            ctx.drawImage(imgRefl, 0, 0, w, h);
+            ctx.globalAlpha = (state.passes['reflection'].weight / 100) * 0.65;
+            ctx.drawImage(imgRefl, 0, 0, c.width, c.height);
+          }
+          if (imgRefr) {
+            ctx.globalCompositeOperation = 'lighten';
+            ctx.globalAlpha = (state.passes['refraction'].weight / 100) * 0.5;
+            ctx.drawImage(imgRefr, 0, 0, c.width, c.height);
+          }
+          if (imgDepth) {
+            ctx.globalCompositeOperation = 'screen';
+            ctx.globalAlpha = (state.passes['zdepth'].weight / 100) * 0.14;
+            ctx.drawImage(imgDepth, 0, 0, c.width, c.height);
           }
 
-          // 4. Subtle Material ID Zone Hint (14% overlay so Gemini reads material boundaries from 1 image)
-          if (imgMatId) {
-            ctx.globalCompositeOperation = 'color';
-            ctx.globalAlpha = 0.16;
-            ctx.drawImage(imgMatId, 0, 0, w, h);
+          // Atmosphere Reference Color Grading Transfer (Samples average mood color from Atmosphere image)
+          if (imgAtmo) {
+            const sampleCanvas = document.createElement('canvas');
+            sampleCanvas.width = 16;
+            sampleCanvas.height = 16;
+            const sCtx = sampleCanvas.getContext('2d');
+            sCtx.drawImage(imgAtmo, 0, 0, 16, 16);
+            const data = sCtx.getImageData(0, 0, 16, 16).data;
+            let r = 0, g = 0, b = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              r += data[i]; g += data[i + 1]; b += data[i + 2];
+            }
+            const pxCount = data.length / 4;
+            const atmoWeight = (parseInt(document.getElementById('atmoStrengthSlider').value, 10) || 65) / 100;
+            ctx.globalCompositeOperation = 'soft-light';
+            ctx.globalAlpha = atmoWeight * 0.45;
+            ctx.fillStyle = `rgb(${Math.round(r / pxCount)}, ${Math.round(g / pxCount)}, ${Math.round(b / pxCount)})`;
+            ctx.fillRect(0, 0, c.width, c.height);
           }
 
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = 1.0;
-
-          // Export ultra-compact JPEG (0.62 quality)
-          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.62);
-          const approxKb = Math.round((jpegDataUrl.length * 0.75) / 1024);
-          document.getElementById('mergedPayloadKb').textContent = `${w}×${h} • ${approxKb} KB`;
-          resolve(jpegDataUrl);
+          resolve(c.toDataURL('image/png'));
         });
       });
-    }
-
-    function refreshMergedCompositeCanvas() {
-      if (state.previewEnabled && state.passes['beauty']?.dataUrl) {
-        buildMergedLowResCompositeJpeg();
-      }
     }
 
     /**
-     * Ultra-compact telegraphic prompt (~45 tokens) for low-res preview
+     * 0-API-Key Bridge: Builds a clean side-by-side Render Pass Reference Sheet
+     * (Beauty + Material ID + Z-Depth/AO), downloads it, copies the prompt, and opens Gemini Web.
      */
-    function buildCompactPreviewPrompt() {
-      const sceneText = document.getElementById('scenePromptInput').value.trim().slice(0, 140);
-      const matSummary = state.materials
-        .slice(0, 4)
-        .map(m => `${m.color}:${m.name}(gloss:${m.glossiness},bump:${m.bump})`)
-        .join('; ');
-      return `Photorealistic architectural render draft. STRICTLY LOCK building geometry, massing, windows & perspective—zero structural edits. Materials: ${matSummary}. Mood/Scene: ${sceneText}`;
-    }
-
-    async function executeLowResPreview(isAuto = false) {
-      if (!state.previewEnabled) {
-        if (!isAuto) showToast('Preview is currently OFF. Turn ON the Preview switch first.', 'warning');
+    async function exportToGeminiWebNoApi() {
+      const beauty = state.passes['beauty'];
+      if (!beauty || !beauty.dataUrl) {
+        showToast('Upload your Beauty / RGB pass first before exporting to Gemini Web.', 'warning');
         return;
       }
 
-      const apiKey = document.getElementById('geminiApiKey').value.trim();
-      if (!apiKey) {
-        if (!isAuto) {
-          showToast('Enter your Student Gemini API Key to run draft preview.', 'error');
-          toggleModal('apiGuideModal', true);
-        }
-        return;
-      }
-
-      if (!state.passes['beauty']?.dataUrl) {
-        if (!isAuto) showToast('Upload a Beauty / RGB pass first.', 'warning');
-        return;
-      }
-
-      const mergedJpeg = await buildMergedLowResCompositeJpeg();
-      if (!mergedJpeg) return;
-
-      const loader = document.getElementById('lowResLoadingOverlay');
-      const runBtn = document.getElementById('runLowResPreviewBtn');
-      loader.classList.remove('hidden');
-      runBtn.disabled = true;
-
-      try {
-        // Prefer fast flash image model for lowest token cost
-        const selectedModel = document.getElementById('geminiModel').value;
-        const previewModel = selectedModel.includes('pro') ? 'gemini-2.5-flash-image' : selectedModel;
-        const aspectRatio = document.getElementById('aspectRatio').value;
-        const draftPx = document.getElementById('previewDraftResolution').value;
-
-        const parts = [
-          { text: buildCompactPreviewPrompt() },
-          {
-            inline_data: {
-              mime_type: 'image/jpeg',
-              data: mergedJpeg.split(',')[1]
-            }
-          }
-        ];
-
-        // Only attach atmosphere image if present, downsampled to 256px JPEG
-        if (state.atmosphere.dataUrl) {
-          const atmoLow = await downsampleSingleImageJpeg(state.atmosphere.dataUrl, 256, 0.55);
-          if (atmoLow) {
-            parts.push({ text: 'Sky/lighting mood only (ignore geometry):' });
-            parts.push({
-              inline_data: {
-                mime_type: 'image/jpeg',
-                data: atmoLow.split(',')[1]
-              }
-            });
-          }
-        }
-
-        const payload = {
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.3,
-            mediaResolution: 'MEDIA_RESOLUTION_LOW',
-            thinkingConfig: { thinkingBudget: 0 },
-            imageConfig: {
-              aspectRatio: aspectRatio,
-              imageSize: '512'
-            }
-          }
-        };
-
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(previewModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        let response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        let data = await response.json();
-
-        // Fallback if model does not support mediaResolution/imageSize fields
-        if (!response.ok && data?.error?.message && /mediaResolution|imageSize|thinkingConfig|imageConfig/i.test(data.error.message)) {
-          delete payload.generationConfig.mediaResolution;
-          delete payload.generationConfig.imageConfig;
-          delete payload.generationConfig.thinkingConfig;
-          response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          data = await response.json();
-        }
-
-        if (!response.ok) {
-          throw new Error(data?.error?.message || `Preview Error (${response.status})`);
-        }
-
-        let imgBase64 = null;
-        let imgMime = 'image/png';
-        const candParts = data?.candidates?.[0]?.content?.parts || [];
-        for (const part of candParts) {
-          if (part.inlineData?.data) {
-            imgBase64 = part.inlineData.data;
-            imgMime = part.inlineData.mimeType || 'image/png';
-          } else if (part.inline_data?.data) {
-            imgBase64 = part.inline_data.data;
-            imgMime = part.inline_data.mime_type || 'image/png';
-          }
-        }
-
-        if (!imgBase64) {
-          throw new Error('Preview model returned no image. Try gemini-2.5-flash-image.');
-        }
-
-        const previewUrl = `data:${imgMime};base64,${imgBase64}`;
-        state.lowResPreviewUrl = previewUrl;
-
-        const imgEl = document.getElementById('lowResPreviewImg');
-        imgEl.src = previewUrl;
-        imgEl.classList.remove('hidden');
-        document.getElementById('lowResPreviewPlaceholder').classList.add('hidden');
-
-        // Track actual or estimated token usage
-        const usedTokens = data?.usageMetadata?.totalTokenCount || (draftPx <= 384 ? 780 : 920);
-        state.sessionTokensUsed += usedTokens;
-        document.getElementById('sessionTokenCounter').textContent = `${state.sessionTokensUsed.toLocaleString()} tokens`;
-
-        const dimBadge = document.getElementById('lowResDimBadge');
-        dimBadge.textContent = `${draftPx}px • ${usedTokens} tok`;
-        dimBadge.classList.remove('hidden');
-
-        if (!isAuto) showToast(`Low-res draft preview ready (${usedTokens} tokens used).`, 'success');
-      } catch (err) {
-        console.error('Low-Res Preview Error:', err);
-        if (!isAuto) showToast(err.message || 'Low-res preview failed.', 'error');
-      } finally {
-        loader.classList.add('hidden');
-        runBtn.disabled = false;
-      }
-    }
-
-    function downsampleSingleImageJpeg(dataUrl, maxDim = 256, quality = 0.55) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const c = document.createElement('canvas');
-          c.width = Math.max(64, Math.round(img.width * scale));
-          c.height = Math.max(64, Math.round(img.height * scale));
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          resolve(c.toDataURL('image/jpeg', quality));
-        };
-        img.onerror = () => resolve(null);
-        img.src = dataUrl;
-      });
-    }
-
-    // =========================================================================
-    // UI RENDERERS (PASSES, MATERIALS, GUARDRAILS)
-    // =========================================================================
-    function renderPassListUI() {
-      const container = document.getElementById('renderPassesList');
-      container.innerHTML = '';
-
-      RENDER_PASS_DEFS.forEach(def => {
-        const pState = state.passes[def.id];
-        const hasImg = Boolean(pState.dataUrl);
-
-        const card = document.createElement('div');
-        card.className = `rounded-lg border p-2 transition ${
-          hasImg 
-            ? 'border-blue-500/40 bg-white dark:bg-studio-bg' 
-            : 'border-slate-200 dark:border-studio-border bg-white/60 dark:bg-studio-bg/50'
-        }`;
-
-        card.innerHTML = `
-          <div class="flex items-center gap-2">
-            <!-- Thumbnail Upload Trigger -->
-            <div onclick="document.getElementById('passInput-${def.id}').click()" class="w-11 h-11 rounded-md border border-dashed ${hasImg ? 'border-blue-500' : 'border-slate-300 dark:border-slate-600'} flex items-center justify-center overflow-hidden cursor-pointer shrink-0 bg-slate-100 dark:bg-studio-card hover:border-blue-400 relative group">
-              <input id="passInput-${def.id}" type="file" accept="image/*" class="hidden" onchange="handlePassFileUpload(event, '${def.id}')" />
-              ${hasImg 
-                ? `<img src="${pState.dataUrl}" alt="${def.name}" class="w-full h-full object-cover" />` 
-                : `<i class="fa-solid ${def.icon} text-slate-400 group-hover:text-blue-400 text-xs"></i>`
-              }
-            </div>
-
-            <!-- Pass Info & Controls -->
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-[11px] font-semibold truncate flex items-center gap-1">
-                  ${def.name}
-                  ${def.required ? '<span class="text-[9px] font-mono text-rose-400">*REQ</span>' : ''}
-                </span>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${hasImg ? `
-                    <button type="button" onclick="removePassImage('${def.id}')" class="text-slate-400 hover:text-rose-400 text-[10px]" title="Remove Pass">
-                      <i class="fa-solid fa-xmark"></i>
-                    </button>
-                  ` : ''}
-                  <input type="checkbox" ${pState.active ? 'checked' : ''} onchange="togglePassActive('${def.id}', this.checked)" class="rounded accent-blue-600 cursor-pointer" title="Enable/Disable Pass in AI Compositor" />
-                </div>
-              </div>
-              <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${def.desc}</p>
-              
-              <!-- Influence Slider -->
-              <div class="flex items-center gap-2 mt-1">
-                <span class="text-[9px] font-mono text-slate-400 w-7">${pState.weight}%</span>
-                <input type="range" min="0" max="100" value="${pState.weight}" class="flex-1" oninput="updatePassWeight('${def.id}', this.value, this.previousElementSibling)" />
-              </div>
-            </div>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    function renderMaterialSlotsUI() {
-      const container = document.getElementById('materialSlotsContainer');
-      container.innerHTML = '';
-
-      state.materials.forEach((mat, index) => {
-        const el = document.createElement('div');
-        el.className = 'rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-bg p-2.5 space-y-2';
-
-        el.innerHTML = `
-          <!-- Header Row: ID Color Swatch, Name, Delete -->
-          <div class="flex items-center gap-2">
-            <input type="color" value="${mat.color}" onchange="updateMaterialProp('${mat.id}', 'color', this.value)" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0 shrink-0" title="Material ID Mask Color" />
-            <input type="text" value="${mat.name}" onchange="updateMaterialProp('${mat.id}', 'name', this.value)" placeholder="Material Architectural Spec..." class="flex-1 text-xs font-medium bg-transparent border-b border-slate-200 dark:border-studio-border focus:border-blue-500 focus:outline-none py-0.5" />
-            <button type="button" onclick="removeMaterialSlot('${mat.id}')" class="text-slate-400 hover:text-rose-400 text-xs px-1" title="Remove Material Slot">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          </div>
-
-          <!-- Real-World Physical Scale (Meters) & Texture Swatch Upload -->
-          <div class="grid grid-cols-3 gap-1.5 pt-0.5">
-            <div>
-              <label class="block text-[9px] text-slate-400 font-mono">Width (m)</label>
-              <input type="number" step="0.1" min="0.05" value="${mat.widthM}" onchange="updateMaterialProp('${mat.id}', 'widthM', parseFloat(this.value) || 1)" class="w-full text-[11px] font-mono bg-slate-50 dark:bg-studio-card border border-slate-200 dark:border-studio-border rounded px-1.5 py-0.5" />
-            </div>
-            <div>
-              <label class="block text-[9px] text-slate-400 font-mono">Height (m)</label>
-              <input type="number" step="0.1" min="0.05" value="${mat.heightM}" onchange="updateMaterialProp('${mat.id}', 'heightM', parseFloat(this.value) || 1)" class="w-full text-[11px] font-mono bg-slate-50 dark:bg-studio-card border border-slate-200 dark:border-studio-border rounded px-1.5 py-0.5" />
-            </div>
-            <div>
-              <label class="block text-[9px] text-slate-400 font-mono">Swatch Map</label>
-              <button type="button" onclick="document.getElementById('matSwatch-${mat.id}').click()" class="w-full text-[10px] font-medium bg-slate-100 dark:bg-studio-card hover:bg-blue-600 hover:text-white border border-slate-200 dark:border-studio-border rounded px-1.5 py-0.5 truncate transition">
-                ${mat.swatchDataUrl ? '<i class="fa-solid fa-check text-emerald-400 mr-1"></i>Loaded' : '<i class="fa-solid fa-upload mr-1"></i>Texture'}
-              </button>
-              <input id="matSwatch-${mat.id}" type="file" accept="image/*" class="hidden" onchange="handleMaterialSwatchUpload(event, '${mat.id}')" />
-            </div>
-          </div>
-
-          <!-- PBR Shader Property Sliders -->
-          <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-1 border-t border-slate-100 dark:border-studio-border/60">
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">Bump / Normal</span>
-                <span class="font-mono text-blue-400">${mat.bump.toFixed(2)}</span>
-              </div>
-              <input type="range" min="0" max="1" step="0.05" value="${mat.bump}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'bump', this)" />
-            </div>
-
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">Refl. Glossiness</span>
-                <span class="font-mono text-blue-400">${mat.glossiness.toFixed(2)}</span>
-              </div>
-              <input type="range" min="0" max="1" step="0.05" value="${mat.glossiness}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'glossiness', this)" />
-            </div>
-
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">Specular IOR</span>
-                <span class="font-mono text-blue-400">${mat.ior.toFixed(2)}</span>
-              </div>
-              <input type="range" min="1.0" max="2.5" step="0.02" value="${mat.ior}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'ior', this)" />
-            </div>
-
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">Displacement</span>
-                <span class="font-mono text-blue-400">${mat.displacement.toFixed(2)}</span>
-              </div>
-              <input type="range" min="0" max="1" step="0.05" value="${mat.displacement}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'displacement', this)" />
-            </div>
-
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">Refraction / Glass</span>
-                <span class="font-mono text-blue-400">${mat.refraction.toFixed(2)}</span>
-              </div>
-              <input type="range" min="0" max="1" step="0.05" value="${mat.refraction}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'refraction', this)" />
-            </div>
-
-            <div>
-              <div class="flex justify-between text-[10px]">
-                <span class="text-slate-500">UV Tiling Scale</span>
-                <span class="font-mono text-blue-400">${mat.tiling.toFixed(1)}x</span>
-              </div>
-              <input type="range" min="0.2" max="5.0" step="0.1" value="${mat.tiling}" class="w-full" oninput="updateMaterialSlider('${mat.id}', 'tiling', this)" />
-            </div>
-          </div>
-        `;
-        container.appendChild(el);
-      });
-    }
-
-    function renderGuardrailChipsUI() {
-      const container = document.getElementById('guardrailChips');
-      container.innerHTML = '';
-
-      GUARDRAIL_OPTIONS.forEach(chip => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `text-[10px] px-2 py-1 rounded-md border font-medium transition flex items-center gap-1 ${
-          chip.active 
-            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500' 
-            : 'bg-white dark:bg-studio-bg border-slate-200 dark:border-studio-border text-slate-400'
-        }`;
-        btn.innerHTML = `<i class="fa-solid ${chip.active ? 'fa-check' : 'fa-plus'} text-[9px]"></i> ${chip.label}`;
-        btn.onclick = () => {
-          chip.active = !chip.active;
-          renderGuardrailChipsUI();
-          updatePromptPreview();
-        };
-        container.appendChild(btn);
-      });
-    }
-
-    function renderPassInspectorGrid() {
-      const grid = document.getElementById('passInspectorGrid');
-      grid.innerHTML = '';
-
-      RENDER_PASS_DEFS.forEach(def => {
-        const p = state.passes[def.id];
-        const card = document.createElement('div');
-        card.className = 'rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-2.5 flex flex-col gap-2';
-        card.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold">${def.name}</span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${p.dataUrl && p.active ? 'bg-emerald-500/10 text-emerald-400' : 'bg-slate-200 dark:bg-studio-card text-slate-400'}">
-              ${p.dataUrl ? (p.active ? `ACTIVE (${p.weight}%)` : 'MUTED') : 'EMPTY'}
-            </span>
-          </div>
-          <div class="aspect-video rounded-lg bg-slate-100 dark:bg-studio-bg border border-slate-200 dark:border-studio-border flex items-center justify-center overflow-hidden">
-            ${p.dataUrl 
-              ? `<img src="${p.dataUrl}" alt="${def.name}" class="w-full h-full object-contain" />`
-              : `<span class="text-[11px] text-slate-400 font-mono">No pass uploaded</span>`
-            }
-          </div>
-        `;
-        grid.appendChild(card);
-      });
-    }
-
-    // =========================================================================
-    // FILE UPLOADS & PASS HANDLERS
-    // =========================================================================
-    function handlePassFileUpload(event, passId) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        state.passes[passId].dataUrl = e.target.result;
-        state.passes[passId].mimeType = file.type || 'image/png';
-        state.passes[passId].fileName = file.name;
-        state.passes[passId].active = true;
-
-        renderPassListUI();
-        renderPassInspectorGrid();
-        updateStatusAndPreview();
-        refreshMergedCompositeCanvas();
-        scheduleAutoPreview();
-
-        if (passId === 'beauty') {
-          displayBeautyInViewport(e.target.result);
-        }
-        showToast(`Loaded ${passId.toUpperCase()} pass (${file.name})`, 'success');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function removePassImage(passId) {
-      state.passes[passId].dataUrl = null;
-      state.passes[passId].mimeType = null;
-      state.passes[passId].fileName = null;
-      renderPassListUI();
-      renderPassInspectorGrid();
-      updateStatusAndPreview();
-      refreshMergedCompositeCanvas();
-
-      if (passId === 'beauty') {
-        document.getElementById('viewportEmptyState').classList.remove('hidden');
-        document.getElementById('comparisonStage').classList.add('hidden');
-      }
-    }
-
-    function togglePassActive(passId, isActive) {
-      state.passes[passId].active = isActive;
-      renderPassInspectorGrid();
-      updateStatusAndPreview();
-      refreshMergedCompositeCanvas();
-      scheduleAutoPreview();
-    }
-
-    function updatePassWeight(passId, val, labelEl) {
-      state.passes[passId].weight = parseInt(val, 10);
-      labelEl.textContent = val + '%';
-      updatePromptPreview();
-      refreshMergedCompositeCanvas();
-      scheduleAutoPreview();
-    }
-
-    function handleAtmosphereUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        state.atmosphere.dataUrl = e.target.result;
-        state.atmosphere.mimeType = file.type || 'image/png';
-        document.getElementById('atmospherePlaceholder').classList.add('hidden');
-        document.getElementById('atmospherePreviewWrap').classList.remove('hidden');
-        document.getElementById('atmospherePreviewImg').src = e.target.result;
-        updatePromptPreview();
-        showToast('Atmosphere & lighting inspiration loaded (Geometry locked)', 'success');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function removeAtmosphere() {
-      state.atmosphere.dataUrl = null;
-      state.atmosphere.mimeType = null;
-      document.getElementById('atmosphereInput').value = '';
-      document.getElementById('atmospherePlaceholder').classList.remove('hidden');
-      document.getElementById('atmospherePreviewWrap').classList.add('hidden');
-      updatePromptPreview();
-    }
-
-    // =========================================================================
-    // MATERIAL ID EYEDROPPER & MATERIAL SLOT MANAGEMENT
-    // =========================================================================
-    function openEyedropperModal() {
-      const matIdPass = state.passes['matid'];
-      if (!matIdPass || !matIdPass.dataUrl) {
-        showToast('Please upload a Material ID / Cryptomatte pass first to sample colors.', 'warning');
-        return;
-      }
-
-      const canvas = document.getElementById('matIdPickerCanvas');
-      const ctx = canvas.getContext('2d');
-      const img = new Image();
-      img.onload = () => {
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
-        toggleModal('eyedropperModal', true);
-      };
-      img.src = matIdPass.dataUrl;
-
-      canvas.onmousemove = (e) => {
-        const hex = getCanvasPixelHex(canvas, ctx, e);
-        document.getElementById('pickerHoverSwatch').style.backgroundColor = hex;
-        document.getElementById('pickerHoverHex').textContent = hex;
-      };
-
-      canvas.onclick = (e) => {
-        const hex = getCanvasPixelHex(canvas, ctx, e);
-        addMaterialSlot(hex, `Sampled Material (${hex})`);
-        toggleModal('eyedropperModal', false);
-        showToast(`Mapped Material ID color ${hex} to new PBR slot`, 'success');
-      };
-    }
-
-    function getCanvasPixelHex(canvas, ctx, event) {
-      const rect = canvas.getBoundingClientRect();
-      const scaleX = canvas.width / rect.width;
-      const scaleY = canvas.height / rect.height;
-      const x = Math.floor((event.clientX - rect.left) * scaleX);
-      const y = Math.floor((event.clientY - rect.top) * scaleY);
-      const pixel = ctx.getImageData(x, y, 1, 1).data;
-      return '#' + [pixel[0], pixel[1], pixel[2]].map(v => v.toString(16).padStart(2, '0')).join('');
-    }
-
-    function addMaterialSlot(color = '#10b981', name = 'Travertine Stone Cladding') {
-      const id = 'mat_' + Date.now();
-      state.materials.push({
-        id,
-        color,
-        name,
-        widthM: 1.2,
-        heightM: 0.6,
-        tiling: 1.0,
-        bump: 0.50,
-        glossiness: 0.35,
-        ior: 1.50,
-        displacement: 0.25,
-        refraction: 0.0,
-        swatchDataUrl: null
-      });
-      renderMaterialSlotsUI();
-      updatePromptPreview();
-    }
-
-    function removeMaterialSlot(id) {
-      state.materials = state.materials.filter(m => m.id !== id);
-      renderMaterialSlotsUI();
-      updatePromptPreview();
-    }
-
-    function updateMaterialProp(id, key, val) {
-      const mat = state.materials.find(m => m.id === id);
-      if (mat) {
-        mat[key] = val;
-        updatePromptPreview();
-      }
-    }
-
-    function updateMaterialSlider(id, key, inputEl) {
-      const val = parseFloat(inputEl.value);
-      const mat = state.materials.find(m => m.id === id);
-      if (mat) {
-        mat[key] = val;
-        const labelSpan = inputEl.previousElementSibling.querySelector('span:last-child');
-        labelSpan.textContent = key === 'tiling' ? val.toFixed(1) + 'x' : val.toFixed(2);
-        updatePromptPreview();
-      }
-    }
-
-    function handleMaterialSwatchUpload(event, matId) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const mat = state.materials.find(m => m.id === matId);
-        if (mat) {
-          mat.swatchDataUrl = e.target.result;
-          renderMaterialSlotsUI();
-          updatePromptPreview();
-          showToast(`Attached custom texture swatch to ${mat.name}`, 'success');
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-
-    // =========================================================================
-    // ARCHITECTURAL PROMPT ENGINE (STRICT GEOMETRY FIDELITY)
-    // =========================================================================
-    function buildArchitecturalPrompt() {
-      const geomLock = document.getElementById('geomLockSlider').value;
-      const denoise = document.getElementById('denoiseSlider').value;
-      const aspectRatio = document.getElementById('aspectRatio').value;
-      const resolution = document.getElementById('outputResolution').value;
-      const atmoWeight = document.getElementById('atmoStrengthSlider').value;
-      const sceneText = document.getElementById('scenePromptInput').value.trim();
-      const gdriveUrl = document.getElementById('gdriveLinkInput').value.trim();
-
-      const activeGuardrails = GUARDRAIL_OPTIONS.filter(g => g.active).map(g => `- ${g.label}`).join('\n');
-
-      const loadedPasses = RENDER_PASS_DEFS.filter(d => state.passes[d.id].dataUrl && state.passes[d.id].active);
-      const passInstructions = loadedPasses.length > 0
-        ? loadedPasses.map((d, idx) => `  [Image Input ${idx + 1}] ${d.name} (Influence Weight: ${state.passes[d.id].weight}%): ${d.desc}`).join('\n')
-        : '  (No passes uploaded yet)';
-
-      const materialSpecs = state.materials.map((m, i) => {
-        return `  • Mask Color ${m.color.toUpperCase()} -> "${m.name}" | Real-World Tile Scale: ${m.widthM}m × ${m.heightM}m (UV Tiling: ${m.tiling}x) | PBR Properties: Bump/Normal Depth=${m.bump}, Reflection Glossiness=${m.glossiness}, Specular IOR=${m.ior}, Displacement Relief=${m.displacement}, Glass Refraction/Opacity=${m.refraction}${m.swatchDataUrl ? ' [Custom Texture Swatch Attached]' : ''}`;
-      }).join('\n');
-
-      return `ROLE: Expert Architectural Visualization & Physically-Based Post-Production Renderer.
-
-CRITICAL ARCHITECTURAL PRESERVATION MANDATE (Geometry Lock: ${geomLock}%):
-Strictly preserve the exact architectural geometry, building massing, facade proportions, structural grid, window mullions, roof lines, and camera perspective from the Beauty / Z-Depth / Ambient Occlusion passes. Do NOT alter, redesign, add, or remove any building elements or structural openings. Focus solely on photorealistic PBR material shaders, global illumination, realistic context entourage, and atmospheric lighting.
-
-ACTIVE GUARDRAILS:
-${activeGuardrails}
-
-MULTI-PASS COMPOSITING INPUTS:
-${passInstructions}
-${state.atmosphere.dataUrl ? `  [Atmosphere Reference Image] Transfer sky mood, sun angle, haze, and color grading ONLY at ${atmoWeight}% strength. DO NOT copy building geometry from the atmosphere reference.` : ''}
-
-MATERIAL ID & PBR SHADER MAPPING:
-${materialSpecs || '  • Preserve base materials from Diffuse/Beauty pass with photorealistic surface micro-detail.'}
-${gdriveUrl ? `\nSTUDIO TEXTURE LIBRARY REFERENCE: ${gdriveUrl}` : ''}
-
-SCENE, ENVIRONMENT & CAMERA OPTICS:
-${sceneText}
-
-OUTPUT SPECIFICATIONS:
-- Target Resolution Tier: ${resolution} | Aspect Ratio: ${aspectRatio}
-- Denoiser & Edge Crispness Fidelity: ${denoise}% (eliminate render noise while keeping crisp architectural lines).`;
-    }
-
-    function updateStatusAndPreview() {
-      const loadedCount = RENDER_PASS_DEFS.filter(d => state.passes[d.id].dataUrl && state.passes[d.id].active).length;
-      const geomLock = document.getElementById('geomLockSlider').value;
-      const res = document.getElementById('outputResolution').value;
-      const ar = document.getElementById('aspectRatio').value;
-
-      document.getElementById('activePassCountBadge').textContent = `${loadedCount} Active`;
-      document.getElementById('statusGeomText').textContent = `GEOM LOCK: ${geomLock}%`;
-      document.getElementById('statusPassesText').textContent = `PASSES: ${loadedCount} ACTIVE`;
-      document.getElementById('statusResText').textContent = `${res} • ${ar}`;
-
-      updatePromptPreview();
-      updateTokenSavingsEstimator();
-    }
-
-    function updatePromptPreview() {
-      document.getElementById('promptPayloadPreview').textContent = buildArchitecturalPrompt();
-      scheduleAutoPreview();
-    }
-
-    // =========================================================================
-    // GEMINI API EXECUTION (MULTI-MODAL RENDER PASS SYNTHESIS)
-    // =========================================================================
-    async function executeGeminiRender() {
-      const apiKey = document.getElementById('geminiApiKey').value.trim();
-      if (!apiKey) {
-        showToast('Please enter your Student / Google AI Studio Gemini API Key first.', 'error');
-        toggleModal('apiGuideModal', true);
-        return;
-      }
-
-      const beautyPass = state.passes['beauty'];
-      if (!beautyPass || !beautyPass.dataUrl) {
-        showToast('Beauty / RGB base pass is required before rendering.', 'error');
-        return;
-      }
-
-      const model = document.getElementById('geminiModel').value;
-      const promptText = buildArchitecturalPrompt();
-
-      // Build multi-modal parts array: text prompt + all active image passes + atmosphere + material swatches
-      const parts = [{ text: promptText }];
-
-      RENDER_PASS_DEFS.forEach(def => {
-        const p = state.passes[def.id];
-        if (p.dataUrl && p.active) {
-          const base64Data = p.dataUrl.split(',')[1];
-          parts.push({ text: `Render Pass Layer — ${def.name} (Weight: ${p.weight}%):` });
-          parts.push({
-            inline_data: {
-              mime_type: p.mimeType || 'image/png',
-              data: base64Data
-            }
-          });
-        }
+      const loadImg = (src) => new Promise((res) => {
+        if (!src) return res(null);
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = () => res(null);
+        im.src = src;
       });
 
-      if (state.atmosphere.dataUrl) {
-        parts.push({ text: `Atmosphere & Color Grading Inspiration Reference (Transfer lighting/sky mood ONLY, ignore building geometry):` });
-        parts.push({
-          inline_data: {
-            mime_type: state.atmosphere.mimeType || 'image/png',
-            data: state.atmosphere.dataUrl.split(',')[1]
-          }
+      const [imgB, imgMat, imgDepth, imgAo] = await Promise.all([
+        loadImg(beauty.dataUrl),
+        state.passes['matid']?.active ? loadImg(state.passes['matid'].dataUrl) : Promise.resolve(null),
+        state.passes['zdepth']?.active ? loadImg(state.passes['zdepth'].dataUrl) : Promise.resolve(null),
+        state.passes['ao']?.active ? loadImg(state.passes['ao'].dataUrl) : Promise.resolve(null)
+      ]);
+
+      const extraPasses = [
+        imgMat ? { label: 'MATERIAL ID MASK', img: imgMat } : null,
+        imgDepth ? { label: 'Z-DEPTH PASS', img: imgDepth } : null,
+        imgAo ? { label: 'AMBIENT OCCLUSION', img: imgAo } : null
+      ].filter(Boolean);
+
+      const sheetCanvas = document.createElement('canvas');
+      const ctx = sheetCanvas.getContext('2d');
+
+      if (extraPasses.length === 0) {
+        sheetCanvas.width = imgB.width;
+        sheetCanvas.height = imgB.height;
+        ctx.drawImage(imgB, 0, 0);
+      } else {
+        // Main Beauty on left (70% width), stacked auxiliary passes on right (30% width)
+        const mainW = Math.min(1280, imgB.width);
+        const mainH = Math.round(imgB.height * (mainW / imgB.width));
+        const sideW = Math.round(mainW * 0.42);
+        sheetCanvas.width = mainW + sideW;
+        sheetCanvas.height = mainH;
+
+        ctx.fillStyle = '#090b0e';
+        ctx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+        ctx.drawImage(imgB, 0, 0, mainW, mainH);
+
+        const slotH = Math.floor(mainH / extraPasses.length);
+        extraPasses.forEach((item, idx) => {
+          const y = idx * slotH;
+          ctx.drawImage(item.img, mainW + 4, y + 2, sideW - 6, slotH - 4);
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.fillRect(mainW + 8, y + 6, 135, 18);
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(item.label, mainW + 13, y + 18);
         });
       }
 
-      state.materials.forEach(mat => {
-        if (mat.swatchDataUrl) {
-          parts.push({ text: `Texture Swatch Reference for Material ID ${mat.color} (${mat.name}):` });
-          parts.push({
-            inline_data: {
-              mime_type: 'image/png',
-              data: mat.swatchDataUrl.split(',')[1]
-            }
-          });
-        }
-      });
+      const sheetUrl = sheetCanvas.toDataURL('image/png');
+      document.getElementById('handoffSheetPreviewImg').src = sheetUrl;
 
-      // UI Loading State
-      const renderBtn = document.getElementById('renderBtn');
-      const overlay = document.getElementById('renderingOverlay');
-      renderBtn.disabled = true;
-      overlay.classList.remove('hidden');
-      switchViewportTab('render');
+      // 1. Download composite pass sheet
+      const a = document.createElement('a');
+      a.href = sheetUrl;
+      a.download = 'ArchRender_PassSheet.png';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
 
-      const startTime = performance.now();
-      const timerInterval = setInterval(() => {
-        const elapsed = ((performance.now() - startTime) / 1000).toFixed(1);
-        document.getElementById('statusTimerText').textContent = `RENDERING... ${elapsed}s`;
-      }, 100);
+      // 2. Copy tailored Gemini Web prompt to clipboard
+      const webPrompt = `Render ONLY the primary main view on the left side of the attached reference sheet into a photorealistic architectural photograph (use the smaller right-hand panels strictly as Material ID / Depth / AO masks—do NOT include split panels in the final image).\n\n${buildArchitecturalPrompt()}`;
+      const temp = document.createElement('textarea');
+      temp.value = webPrompt;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
 
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-        const payload = {
-          contents: [{ role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.35
-          }
-        };
-
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          const errMsg = data?.error?.message || `HTTP ${response.status} Error from Gemini API`;
-          throw new Error(errMsg);
-        }
-
-        // Extract generated image from candidate parts
-        let generatedImageBase64 = null;
-        let generatedMime = 'image/png';
-        let textResponse = '';
-
-        const candidateParts = data?.candidates?.[0]?.content?.parts || [];
-        for (const part of candidateParts) {
-          if (part.inlineData && part.inlineData.data) {
-            generatedImageBase64 = part.inlineData.data;
-            generatedMime = part.inlineData.mimeType || 'image/png';
-          } else if (part.inline_data && part.inline_data.data) {
-            generatedImageBase64 = part.inline_data.data;
-            generatedMime = part.inline_data.mime_type || 'image/png';
-          } else if (part.text) {
-            textResponse += part.text;
-          }
-        }
-
-        if (!generatedImageBase64) {
-          throw new Error(
-            textResponse 
-              ? `Model returned text instead of an image (${textResponse.slice(0, 140)}...). Try selecting 'gemini-2.5-flash-image' or 'gemini-3-pro-image-preview'.`
-              : 'No image data returned by the selected model. Ensure your API key has image generation access.'
-          );
-        }
-
-        const outputUrl = `data:${generatedMime};base64,${generatedImageBase64}`;
-        state.outputDataUrl = outputUrl;
-        displayRenderedOutput(outputUrl);
-
-        const totalSec = ((performance.now() - startTime) / 1000).toFixed(2);
-        document.getElementById('statusTimerText').textContent = `COMPLETED IN ${totalSec}s`;
-        showToast(`Architectural render completed in ${totalSec}s!`, 'success');
-
-      } catch (err) {
-        console.error('Gemini Render Error:', err);
-        document.getElementById('statusTimerText').textContent = 'RENDER FAILED';
-        showToast(err.message || 'Failed to render image with Gemini API.', 'error');
-      } finally {
-        clearInterval(timerInterval);
-        renderBtn.disabled = false;
-        overlay.classList.add('hidden');
-      }
-    }
-
-    // =========================================================================
-    // VIEWPORT DISPLAY & BEFORE/AFTER SPLIT SLIDER
-    // =========================================================================
-    function displayBeautyInViewport(url) {
-      document.getElementById('viewportEmptyState').classList.add('hidden');
-      document.getElementById('comparisonStage').classList.remove('hidden');
-      document.getElementById('compBeautyImg').src = url;
-    }
-
-    function displayRenderedOutput(outputUrl) {
-      const overlay = document.getElementById('compOutputOverlay');
-      const outputImg = document.getElementById('compOutputImg');
-      const divider = document.getElementById('splitDivider');
-      const badgeAfter = document.getElementById('badgeAfter');
-
-      outputImg.src = outputUrl;
-      overlay.classList.remove('hidden');
-      divider.classList.remove('hidden');
-      badgeAfter.classList.remove('hidden');
-
-      document.getElementById('downloadOutputBtn').disabled = false;
-      document.getElementById('sendToBeautyBtn').disabled = false;
-
-      setSplitPosition(50);
-    }
-
-    function setSplitPosition(percent) {
-      const clamped = Math.max(0, Math.min(100, percent));
-      state.splitPercent = clamped;
-      document.getElementById('compOutputOverlay').style.clipPath = `inset(0 0 0 ${clamped}%)`;
-      document.getElementById('splitDivider').style.left = `${clamped}%`;
-    }
-
-    function initSplitSliderEvents() {
-      const stage = document.getElementById('comparisonStage');
-      const divider = document.getElementById('splitDivider');
-
-      const updateFromEvent = (clientX) => {
-        const rect = stage.getBoundingClientRect();
-        const pct = ((clientX - rect.left) / rect.width) * 100;
-        setSplitPosition(pct);
-      };
-
-      divider.addEventListener('mousedown', () => { state.isDraggingSplit = true; });
-      window.addEventListener('mouseup', () => { state.isDraggingSplit = false; });
-      window.addEventListener('mousemove', (e) => {
-        if (state.isDraggingSplit) updateFromEvent(e.clientX);
-      });
-
-      divider.addEventListener('touchstart', () => { state.isDraggingSplit = true; }, { passive: true });
-      window.addEventListener('touchend', () => { state.isDraggingSplit = false; });
-      window.addEventListener('touchmove', (e) => {
-        if (state.isDraggingSplit && e.touches[0]) {
-          updateFromEvent(e.touches[0].clientX);
-        }
-      }, { passive: true });
-
-      stage.addEventListener('click', (e) => {
-        if (state.outputDataUrl) updateFromEvent(e.clientX);
-      });
+      toggleModal('geminiWebHandoffModal', true);
+      showToast('Pass sheet downloaded & prompt copied! Paste into Gemini Web.', 'success');
     }
 
     function sendOutputToBeauty() {
@@ -1965,19 +1110,12 @@ OUTPUT SPECIFICATIONS:
     function updateApiStatusBadge(key) {
       const badge = document.getElementById('apiStatusBadge');
       if (key && key.length > 15) {
-        badge.textContent = 'Connected';
         badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20';
+        badge.textContent = 'Connected';
       } else {
-        badge.textContent = 'Key Required';
-        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20';
+        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20';
+        badge.textContent = '0-Key Local / Web Mode';
       }
-    }
-
-    function clearApiKey() {
-      localStorage.removeItem('archrender_gemini_key');
-      document.getElementById('geminiApiKey').value = '';
-      updateApiStatusBadge('');
-      showToast('API key removed from local browser storage.', 'info');
     }
 
     function togglePasswordVisibility() {
@@ -1992,73 +1130,43 @@ OUTPUT SPECIFICATIONS:
       }
     }
 
+    function clearApiKey() {
+      localStorage.removeItem('archrender_gemini_key');
+      document.getElementById('geminiApiKey').value = '';
+      document.getElementById('geminiModel').value = 'local-pbr-compositor';
+      updateApiStatusBadge('');
+      showToast('Saved API key cleared. Switched to 0-Key Local PBR Mode.', 'info');
+    }
+
     function saveGdriveLink() {
-      const val = document.getElementById('gdriveLinkInput').value.trim();
-      localStorage.setItem('archrender_gdrive_link', val);
-      updatePromptPreview();
+      const url = document.getElementById('gdriveLinkInput').value.trim();
+      localStorage.setItem('archrender_gdrive_link', url);
     }
 
     function openGdriveLink() {
-      const val = document.getElementById('gdriveLinkInput').value.trim();
-      if (!val) {
-        showToast('Paste a shared Google Drive folder URL first.', 'warning');
+      const url = document.getElementById('gdriveLinkInput').value.trim();
+      if (!url) {
+        showToast('Paste your shared Google Drive folder URL first.', 'warning');
         return;
       }
-      window.open(val, '_blank', 'noopener');
+      window.open(url, '_blank', 'noopener');
     }
 
     function toggleTheme() {
       document.documentElement.classList.toggle('dark');
     }
 
-    function toggleModal(id, show) {
-      const modal = document.getElementById(id);
+    function toggleModal(modalId, show) {
+      const el = document.getElementById(modalId);
+      if (!el) return;
       if (show) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+        el.classList.remove('hidden');
+        el.classList.add('flex');
       } else {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+        el.classList.add('hidden');
+        el.classList.remove('flex');
       }
     }
 
-    function copyPromptToClipboard() {
-      const text = document.getElementById('promptPayloadPreview').textContent;
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-      showToast('Engineered prompt copied to clipboard.', 'success');
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toastContainer');
-      const colors = {
-        success: 'border-emerald-500/40 bg-slate-900 text-emerald-300',
-        error: 'border-rose-500/40 bg-slate-900 text-rose-300',
-        warning: 'border-amber-500/40 bg-slate-900 text-amber-300',
-        info: 'border-blue-500/40 bg-slate-900 text-blue-300'
-      };
-      const icons = {
-        success: 'fa-circle-check text-emerald-400',
-        error: 'fa-circle-exclamation text-rose-400',
-        warning: 'fa-triangle-exclamation text-amber-400',
-        info: 'fa-circle-info text-blue-400'
-      };
-
-      const toast = document.createElement('div');
-      toast.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium backdrop-blur transition-all ${colors[type] || colors.info}`;
-      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
-      container.appendChild(toast);
-
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transform = 'translateY(8px)';
-        setTimeout(() => toast.remove(), 250);
-      }, 4200);
-    }
-  </script>
-</body>
-</html>
+    function displayBeautyInViewport(dataUrl) {
+// ... existing code ... -->
