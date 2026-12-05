@@ -1,1172 +1,1311 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ArchRender AI — Architectural Render Pass Compositor & Gemini Studio</title>
-  
-  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <title>SketchUp Material ID Studio for Nano Banana</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  
-  <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            studio: {
-              bg: '#090b0e',
-              panel: '#0f1217',
-              card: '#151921',
-              border: '#222834',
-              accent: '#3b82f6',
-              accentHover: '#2563eb',
-              emerald: '#10b981',
-              amber: '#f59e0b',
-              muted: '#64748b'
-            }
-          }
-        }
-      }
-    }
-  </script>
-
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
-    /* Custom Studio Scrollbars & Sliders */
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .checker-bg {
+      background-image: linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
+        linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
+        linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #2b3240;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #3f495e;
-    }
-
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 4px;
-      border-radius: 9999px;
-      background: #252c3a;
-    }
-    html:not(.dark) input[type="range"]::-webkit-slider-runnable-track {
-      background: #cbd5e1;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      margin-top: -4px;
-      background-color: #3b82f6;
-      height: 12px;
-      width: 12px;
-      border-radius: 50%;
-      border: 2px solid #0f1217;
-      transition: transform 0.1s ease;
-    }
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.2);
-    }
-
-    /* Architectural Drafting Grid Background for Viewport */
-    .drafting-grid {
-      background-size: 24px 24px;
-      background-image: 
-        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    }
-    html:not(.dark) .drafting-grid {
-      background-image: 
-        linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
-    }
-
-    /* Before/After Split Comparison Handle */
-    .split-handle {
-      box-shadow: 0 0 15px rgba(0, 0, 0, 0.65);
-    }
+    canvas.eyedropper { cursor: crosshair; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-studio-bg dark:text-slate-100 font-sans antialiased selection:bg-blue-500/30 overflow-x-hidden">
-
-  <!-- Toast Notification Container (Replaces alert()) -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
-
-  <!-- Student API Key Guide Modal -->
-  <div id="apiGuideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-studio-panel border border-slate-200 dark:border-studio-border rounded-xl max-w-lg w-full p-6 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-3 mb-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
-            <i class="fa-solid fa-graduation-cap"></i>
-          </div>
-          <div>
-            <h3 class="font-semibold text-base">Student Gemini API Setup Guide</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Free-tier & student credits via Google AI Studio</p>
-          </div>
-        </div>
-        <button onclick="toggleModal('apiGuideModal', false)" class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <ol class="space-y-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300 list-decimal pl-4">
-        <li>Visit <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="text-blue-500 underline font-medium">Google AI Studio (aistudio.google.com)</a> and sign in with your university or personal Google account.</li>
-        <li>Click <strong>"Create API Key"</strong> and copy the generated key starting with <code class="font-mono bg-slate-100 dark:bg-studio-card px-1.5 py-0.5 rounded">AIza...</code>.</li>
-        <li>Paste the key into the <strong>Gemini API Key</strong> input on the left sidebar. Your key is stored locally in your browser (<code class="font-mono">localStorage</code>) and never sent to any third-party server—requests go directly from your browser to Google's Gemini API.</li>
-        <li>Select <strong>Gemini 2.5 Flash Image</strong> for fast clay-to-render previews or <strong>Gemini 3 Pro Image Preview</strong> for high-resolution 2K/4K architectural finals.</li>
-      </ol>
-      <div class="mt-5 pt-3 border-t border-slate-200 dark:border-studio-border flex justify-end">
-        <button onclick="toggleModal('apiGuideModal', false)" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-lg transition">
-          Got It, Ready to Render
-        </button>
-      </div>
-    </div>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Copied!</span>
   </div>
 
-  <!-- Eyedropper Material ID Picker Modal -->
-  <div id="eyedropperModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-studio-panel border border-slate-200 dark:border-studio-border rounded-xl max-w-3xl w-full p-5 shadow-2xl flex flex-col max-h-[90vh]">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-3 mb-3">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="layers" class="w-5 h-5"></i>
+        </div>
         <div>
-          <h3 class="font-semibold text-sm flex items-center gap-2">
-            <i class="fa-solid fa-eye-dropper text-blue-500"></i>
-            Material ID / Cryptomatte Color Sampler
-          </h3>
-          <p class="text-[11px] text-slate-500 dark:text-slate-400">Click any flat color region on your Material ID pass to automatically create a mapped material slot.</p>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">SketchUp Material ID Studio</h1>
+          <p class="text-xs text-slate-500">Visual color-to-material mapper &amp; selector prompt builder for Nano Banana</p>
         </div>
-        <button onclick="toggleModal('eyedropperModal', false)" class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg">
-          <i class="fa-solid fa-xmark"></i>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-load-sample" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.99] transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600"></i>
+          Load Sample Shot
+        </button>
+        <button id="btn-reset" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Reset
         </button>
       </div>
-      <div class="relative flex-1 overflow-auto flex items-center justify-center bg-black/40 rounded-lg border border-slate-200 dark:border-studio-border p-2">
-        <canvas id="matIdPickerCanvas" class="max-w-full max-h-[60vh] cursor-crosshair rounded shadow"></canvas>
-      </div>
-      <div class="mt-3 flex items-center justify-between text-xs">
-        <div class="flex items-center gap-2">
-          <span class="text-slate-500">Hover Preview:</span>
-          <span id="pickerHoverSwatch" class="w-5 h-5 rounded border border-white/20 inline-block bg-slate-700"></span>
-          <code id="pickerHoverHex" class="font-mono text-xs">#000000</code>
-        </div>
-        <button onclick="toggleModal('eyedropperModal', false)" class="px-3 py-1.5 bg-slate-200 dark:bg-studio-card hover:bg-slate-300 dark:hover:bg-slate-700 rounded-lg text-xs font-medium">
-          Close Sampler
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Top Navigation Header -->
-  <header class="h-13 border-b border-slate-200 dark:border-studio-border bg-white/90 dark:bg-studio-panel/95 backdrop-blur sticky top-0 z-30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-        <i class="fa-solid fa-compass-drafting text-sm"></i>
-      </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-sm font-bold tracking-tight">ArchRender <span class="text-blue-500">AI</span></h1>
-          <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-            <i class="fa-solid fa-lock text-[9px] mr-1"></i>Geometry-Locked Studio
-          </span>
-        </div>
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Multi-Pass Architectural Compositor & Gemini Photorealistic Renderer</p>
-      </div>
-    </div>
-
-    <div class="flex items-center gap-2">
-      <!-- Global Quick Toggle for Left Low-Res Preview Panel -->
-      <button id="headerPreviewToggleBtn" onclick="toggleLeftPreviewPanel()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition flex items-center gap-1.5" title="Turn Low-Res Draft Preview Panel ON or OFF (0 tokens when OFF)">
-        <i class="fa-solid fa-bolt"></i>
-        <span>Draft Preview: <strong id="headerPreviewStateLabel">ON</strong></span>
-      </button>
-
-      <button onclick="loadDemoArchitectureScene()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500/50 transition flex items-center gap-1.5" title="Load sample V-Ray / Blender architectural passes to test immediately">
-        <i class="fa-solid fa-cubes text-blue-500"></i>
-        <span>Load Demo Passes</span>
-      </button>
-
-      <button onclick="toggleModal('apiGuideModal', true)" class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500/50 transition flex items-center gap-1.5">
-        <i class="fa-solid fa-graduation-cap text-amber-500"></i>
-        <span class="hidden md:inline">Student Key Guide</span>
-      </button>
-
-      <button id="themeToggleBtn" onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500/50 text-slate-600 dark:text-slate-300 transition" title="Toggle Light / Dark Studio Theme">
-        <i class="fa-solid fa-sun hidden dark:inline text-amber-400 text-xs"></i>
-        <i class="fa-solid fa-moon inline dark:hidden text-slate-700 text-xs"></i>
-      </button>
     </div>
   </header>
 
-  <!-- Main 4-Column Studio Workspace (Far-Left Low-Res Preview + Passes + Main Viewport + Materials) -->
-  <main id="studioWorkspaceGrid" class="grid grid-cols-1 lg:grid-cols-12 min-h-[calc(100vh-54px)]">
-
-    <!-- ===================================================================== -->
-    <!-- FAR-LEFT PANEL: ULTRA-LOW-TOKEN DRAFT PREVIEW (ON / OFF)              -->
-    <!-- ===================================================================== -->
-    <aside id="leftPreviewPanel" class="lg:col-span-2 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-border bg-slate-50 dark:bg-[#0c0f14] p-3 flex flex-col justify-between gap-3 lg:h-[calc(100vh-54px)] lg:overflow-y-auto transition-all">
-      <div class="space-y-3">
-        <!-- Header & Master ON/OFF Switch -->
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-2.5">
-          <div>
-            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-              <i class="fa-solid fa-bolt text-amber-400"></i> Low-Res Preview
-            </h2>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400">Student Token Saver</p>
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Step 1: Upload / Viewports -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left: Image Upload & Eyedropper Canvas -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">1</span>
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Upload Shots &amp; Pick Material ID Colors</h2>
           </div>
+          <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-lg">
+            <button id="tab-matid" type="button" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition">Material ID</button>
+            <button id="tab-shot" type="button" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">SketchUp Shot</button>
+            <button id="tab-shadow" type="button" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Shadow Pass</button>
+            <button id="tab-lines" type="button" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Lines Pass</button>
+            <button id="tab-inspo" type="button" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">Inspiration</button>
+          </div>
+        </div>
 
-          <!-- Explicit ON / OFF Switch -->
-          <label class="inline-flex items-center cursor-pointer select-none" title="Toggle Preview Engine ON or OFF">
-            <input id="previewPowerSwitch" type="checkbox" checked class="sr-only peer" onchange="setPreviewPowerState(this.checked)" />
-            <div class="relative w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
-            <span id="previewSwitchText" class="ms-1.5 text-[10px] font-mono font-bold text-emerald-500">ON</span>
+        <!-- Upload Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2.5 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="image" class="w-4 h-4 text-slate-500 shrink-0"></i>
+              <div class="truncate">
+                <p class="text-xs font-semibold text-slate-800 truncate">SketchUp Shot</p>
+                <p id="shot-filename" class="text-[11px] text-slate-500 truncate">Sample pavilion loaded</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold text-indigo-600 shrink-0">Upload</span>
+            <input id="input-shot" type="file" accept="image/*" class="hidden" />
+          </label>
+
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2.5 cursor-pointer hover:border-indigo-400 hover:bg-indigo-50/40 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <i data-lucide="palette" class="w-4 h-4 text-indigo-600 shrink-0"></i>
+              <div class="truncate">
+                <p class="text-xs font-semibold text-slate-800 truncate">Material ID Image</p>
+                <p id="matid-filename" class="text-[11px] text-slate-500 truncate">Sample Material ID loaded</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold text-indigo-600 shrink-0">Upload</span>
+            <input id="input-matid" type="file" accept="image/*" class="hidden" />
+          </label>
+
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2.5 cursor-pointer hover:border-amber-400 hover:bg-amber-50/40 transition">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="sun" class="w-4 h-4 text-amber-500 shrink-0"></i>
+              <div class="truncate">
+                <p class="text-xs font-semibold text-slate-800 truncate">Inspiration Image</p>
+                <p id="inspo-filename" class="text-[11px] text-slate-500 truncate">Optional style ref</p>
+              </div>
+            </div>
+            <span class="text-[11px] font-semibold text-amber-600 shrink-0">Upload</span>
+            <input id="input-inspo" type="file" accept="image/*" class="hidden" />
           </label>
         </div>
 
-        <!-- Active Preview Body (Hidden/Disabled when OFF) -->
-        <div id="leftPreviewActiveBody" class="space-y-3">
-          <!-- Draft Canvas Display -->
-          <div class="relative rounded-xl border border-slate-300 dark:border-studio-border bg-slate-900 aspect-video overflow-hidden flex items-center justify-center group">
-            <img id="lowResPreviewImg" src="" alt="Low-Res Draft Preview" class="hidden w-full h-full object-contain" />
-            <div id="lowResPreviewPlaceholder" class="text-center p-3">
-              <i class="fa-solid fa-wand-sparkles text-slate-600 text-base mb-1"></i>
-              <p class="text-[10px] text-slate-400 leading-tight">Click <strong>Draft Preview</strong> for a fast 384px/512px test</p>
+        <!-- Optional SketchUp Passes: Shadow & Lines -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2 cursor-pointer hover:border-slate-500 hover:bg-slate-100/60 transition">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="contrast" class="w-4 h-4 text-slate-700 shrink-0"></i>
+              <div class="truncate">
+                <p class="text-xs font-semibold text-slate-800 truncate">Shadow Pass <span class="font-normal text-slate-500">(Optional)</span></p>
+                <p id="shadow-filename" class="text-[11px] text-slate-500 truncate">Sun shadows &amp; depth</p>
+              </div>
             </div>
-            <!-- Loading Spinner -->
-            <div id="lowResLoadingOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-xs flex flex-col items-center justify-center p-2 text-center">
-              <div class="w-6 h-6 rounded-full border-2 border-amber-400/30 border-t-amber-400 animate-spin mb-1.5"></div>
-              <span class="text-[10px] font-mono text-amber-300">Compositing 1x JPEG...</span>
-            </div>
-            <!-- Badge -->
-            <span id="lowResDimBadge" class="hidden absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-mono text-emerald-400 border border-emerald-500/30">
-              384px • ~780 tok
-            </span>
-          </div>
+            <span class="text-[11px] font-semibold text-slate-700 shrink-0">Upload</span>
+            <input id="input-shadow" type="file" accept="image/*" class="hidden" />
+          </label>
 
-          <!-- Token-Saving Strategy Controls -->
-          <div class="rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-2.5 space-y-2">
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="text-slate-500 dark:text-slate-400">Draft Size</span>
-              <select id="previewDraftResolution" onchange="updateTokenSavingsEstimator()" class="font-mono text-[10px] bg-slate-100 dark:bg-studio-bg border border-slate-200 dark:border-studio-border rounded px-1.5 py-0.5">
-                <option value="384" selected>384px (Ultra-Low)</option>
-                <option value="512">512px (Standard Draft)</option>
-              </select>
+          <label class="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2 cursor-pointer hover:border-slate-500 hover:bg-slate-100/60 transition">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="pen-tool" class="w-4 h-4 text-slate-700 shrink-0"></i>
+              <div class="truncate">
+                <p class="text-xs font-semibold text-slate-800 truncate">Lines / Edges Pass <span class="font-normal text-slate-500">(Optional)</span></p>
+                <p id="lines-filename" class="text-[11px] text-slate-500 truncate">Sharp edges &amp; mullions</p>
+              </div>
             </div>
+            <span class="text-[11px] font-semibold text-slate-700 shrink-0">Upload</span>
+            <input id="input-lines" type="file" accept="image/*" class="hidden" />
+          </label>
+        </div>
 
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="text-slate-500 dark:text-slate-400">Merge All Passes</span>
-              <span class="font-mono text-emerald-500 font-semibold">1x JPEG (-88% tok)</span>
-            </div>
-
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="text-slate-500 dark:text-slate-400">Thinking Tokens</span>
-              <span class="font-mono text-emerald-500 font-semibold">0 (Disabled)</span>
-            </div>
-
-            <!-- Auto-Preview Toggle (Default OFF to protect student quota) -->
-            <div class="pt-1.5 border-t border-slate-100 dark:border-studio-border flex items-center justify-between">
-              <span class="text-[10px] text-slate-600 dark:text-slate-300" title="Automatically generate low-res preview 2.5s after changing sliders or prompt">Auto-Preview</span>
-              <input id="autoPreviewCheckbox" type="checkbox" class="rounded accent-amber-500 cursor-pointer" onchange="handleAutoPreviewToggle(this.checked)" />
-            </div>
-          </div>
-
-          <!-- Token Savings Meter -->
-          <div class="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between text-[10px]">
-              <span class="font-semibold text-emerald-500">Est. Preview Cost</span>
-              <span id="estPreviewTokensText" class="font-mono font-bold text-emerald-400">~780 tokens</span>
-            </div>
-            <div class="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
-              <span>Full Multi-Pass Cost</span>
-              <span id="estFullTokensText" class="font-mono line-through">~4,250 tokens</span>
-            </div>
-            <div class="w-full bg-slate-200 dark:bg-studio-bg h-1.5 rounded-full overflow-hidden">
-              <div id="tokenSavingsBar" class="bg-emerald-500 h-full rounded-full transition-all" style="width: 18%;"></div>
-            </div>
-            <div class="flex items-center justify-between text-[9px] font-mono text-slate-400 pt-0.5">
-              <span>Session Spent:</span>
-              <span id="sessionTokenCounter" class="text-slate-200">0 tokens</span>
-            </div>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="space-y-1.5">
-            <button id="runLowResPreviewBtn" type="button" onclick="executeLowResPreview()" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[11px] shadow-sm flex items-center justify-center gap-1.5 transition">
-              <i class="fa-solid fa-bolt"></i>
-              <span>Run Draft Preview</span>
-            </button>
-
-            <button id="promotePreviewBtn" type="button" onclick="executeGeminiRender()" class="w-full py-2 px-3 rounded-lg border border-blue-500/40 bg-blue-500/10 hover:bg-blue-600 hover:text-white text-blue-400 font-medium text-[11px] flex items-center justify-center gap-1.5 transition">
-              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
-              <span>Render Full Quality</span>
-            </button>
+        <!-- Interactive Canvas Viewport -->
+        <div class="relative rounded-xl border border-slate-200 overflow-hidden checker-bg flex items-center justify-center min-h-[240px]">
+          <canvas id="viewport-canvas" class="max-w-full h-auto block eyedropper"></canvas>
+          <div id="canvas-hint" class="absolute bottom-2.5 left-2.5 right-2.5 sm:right-auto bg-slate-900/80 backdrop-blur-sm text-white text-[11px] px-3 py-1.5 rounded-lg flex items-center gap-2 pointer-events-none">
+            <i data-lucide="pipette" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+            <span>Click any color on the Material ID to add it to your material list</span>
           </div>
         </div>
 
-        <!-- OFF State Banner (Shown when user turns Preview OFF) -->
-        <div id="leftPreviewOffBanner" class="hidden rounded-xl border border-slate-200 dark:border-studio-border bg-white/60 dark:bg-studio-card/60 p-4 text-center space-y-2">
-          <div class="w-9 h-9 rounded-full bg-slate-200 dark:bg-studio-bg text-slate-400 flex items-center justify-center mx-auto">
-            <i class="fa-solid fa-power-off text-xs"></i>
-          </div>
-          <h3 class="text-xs font-semibold text-slate-600 dark:text-slate-300">Preview Engine OFF</h3>
-          <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Zero Gemini API tokens are used while Preview is OFF. Adjust all passes & materials freely, then switch ON or render full quality.
-          </p>
-          <button type="button" onclick="setPreviewPowerState(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium transition">
-            Turn Preview ON
+        <!-- Quick Actions under Canvas -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="btn-autodetect" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm transition">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+            Auto-Detect Material ID Colors
           </button>
+          <p class="text-xs text-slate-500">Tip: Export Material ID from SketchUp with <strong>Shadows Off</strong> &amp; <strong>Edges Off</strong>.</p>
         </div>
       </div>
 
-      <!-- Client-Side Flattened Composite Thumbnail Inspector -->
-      <div id="compositeDebugBox" class="rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card p-2 space-y-1">
-        <div class="flex items-center justify-between text-[9px] font-mono text-slate-400">
-          <span>1x Merged Input Guide</span>
-          <span id="mergedPayloadKb">0 KB</span>
-        </div>
-        <canvas id="mergedCompositeCanvas" class="w-full h-16 object-contain rounded bg-slate-950 border border-slate-800"></canvas>
-      </div>
-    </aside>
-
-    <!-- ===================================================================== -->
-    <!-- PASSES & API COLUMN: RENDER PASSES & ATMOSPHERE REFERENCE             -->
-    <!-- ===================================================================== -->
-    <aside id="passesSidebarCol" class="lg:col-span-3 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-3.5 space-y-4 lg:h-[calc(100vh-54px)] lg:overflow-y-auto">
-      
-      <!-- 1. Gemini Student Account & Engine Settings -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i class="fa-solid fa-microchip text-blue-500"></i> Gemini Engine & API
-          </h2>
-          <span id="apiStatusBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
-            Key Required
-          </span>
-        </div>
-
-        <!-- API Key Input -->
-        <div>
-          <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Student / AI Studio API Key</label>
-          <div class="relative flex items-center">
-            <input id="geminiApiKey" type="password" placeholder="AIzaSy..." class="w-full text-xs font-mono bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg pl-2.5 pr-16 py-1.5 focus:outline-none focus:border-blue-500" oninput="handleApiKeyInput()" />
-            <div class="absolute right-1.5 flex items-center gap-1">
-              <button type="button" onclick="togglePasswordVisibility()" class="p-1 text-slate-400 hover:text-slate-200 text-xs" title="Show/Hide Key">
-                <i id="eyeIcon" class="fa-solid fa-eye"></i>
-              </button>
-              <button type="button" onclick="clearApiKey()" class="p-1 text-slate-400 hover:text-rose-400 text-xs" title="Clear Saved Key">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            </div>
+      <!-- Right: Color-to-Material Mapper -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">2</span>
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Assign Materials to Colors</h2>
           </div>
+          <span id="mapping-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 colors</span>
         </div>
 
-        <!-- Model Selection -->
+        <div id="mappings-list" class="space-y-3 overflow-y-auto max-h-[440px] pr-1 flex-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div id="empty-mappings" class="hidden flex-1 flex flex-col items-center justify-center text-center py-10 px-4 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+          <i data-lucide="mouse-pointer-click" class="w-8 h-8 text-slate-400 mb-2"></i>
+          <p class="text-sm font-medium text-slate-700">No colors mapped yet</p>
+          <p class="text-xs text-slate-500 mt-1">Click a color on the Material ID image or press <strong>Auto-Detect</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 3: Visual Scene & Prompt Selectors -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">3</span>
+          <h2 class="text-sm sm:text-base font-semibold text-slate-900">Choose Render Style &amp; Atmosphere (No Typing Needed)</h2>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="opt-preserve" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span class="text-xs font-semibold text-slate-700">Lock SketchUp Geometry &amp; Camera</span>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div>
-          <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Gemini Vision / Image Model</label>
-          <select id="geminiModel" onchange="updatePromptPreview()" class="w-full text-xs bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-blue-500">
-            <option value="local-pbr-compositor">Local PBR Pass Compositor (0 Tokens / Free Forever)</option>
-            <option value="gemini-2.5-flash-image" selected>gemini-2.5-flash-image (Requires Billing / Student Credits)</option>
-            <option value="gemini-2.0-flash-exp-image-generation">gemini-2.0-flash-exp-image-generation (Experimental)</option>
-            <option value="gemini-3.1-flash-image-preview">gemini-3.1-flash-image-preview (512px–4K Budget)</option>
-            <option value="gemini-3-pro-image-preview">gemini-3-pro-image-preview (High-Res 2K/4K)</option>
+          <label for="sel-style" class="block text-xs font-semibold text-slate-600 mb-1">Render Style</label>
+          <select id="sel-style" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="photorealistic architectural photography">Photorealistic Photo</option>
+            <option value="warm editorial architectural magazine photography">Editorial Magazine</option>
+            <option value="clean minimalist Scandinavian architectural render">Minimalist Daylight</option>
+            <option value="dramatic moody architectural visualization">Moody &amp; Dramatic</option>
+            <option value="architectural concept illustration with realistic textures">Concept Illustration</option>
           </select>
         </div>
 
-        <!-- Aspect Ratio & Resolution -->
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Aspect Ratio</label>
-            <select id="aspectRatio" onchange="updateStatusAndPreview()" class="w-full text-xs font-mono bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2 py-1.5 focus:outline-none focus:border-blue-500">
-              <option value="16:9">16:9 (Widescreen)</option>
-              <option value="4:3">4:3 (Arch Photo)</option>
-              <option value="1:1">1:1 (Square)</option>
-              <option value="9:16">9:16 (Vertical)</option>
-              <option value="21:9">21:9 (Cinematic)</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Full Output Size</label>
-            <select id="outputResolution" onchange="updateStatusAndPreview()" class="w-full text-xs font-mono bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2 py-1.5 focus:outline-none focus:border-blue-500">
-              <option value="512">512px (Draft)</option>
-              <option value="1K">1K (1024px)</option>
-              <option value="2K" selected>2K (2048px)</option>
-              <option value="4K">4K (4096px Ultra)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Geometry Lock & Denoise Sliders -->
-        <div class="space-y-2 pt-1 border-t border-slate-200 dark:border-studio-border">
-          <div>
-            <div class="flex justify-between text-[11px] mb-0.5">
-              <span class="font-medium text-emerald-500 flex items-center gap-1">
-                <i class="fa-solid fa-shield-halved text-[10px]"></i> Structural Geometry Lock
-              </span>
-              <span id="geomLockVal" class="font-mono text-emerald-500 font-semibold">100%</span>
-            </div>
-            <input id="geomLockSlider" type="range" min="50" max="100" value="100" class="w-full" oninput="document.getElementById('geomLockVal').textContent = this.value + '%'; updateStatusAndPreview();" />
-          </div>
-
-          <div>
-            <div class="flex justify-between text-[11px] mb-0.5">
-              <span class="text-slate-600 dark:text-slate-300">AI Denoise & Edge Fidelity</span>
-              <span id="denoiseVal" class="font-mono text-blue-400">85%</span>
-            </div>
-            <input id="denoiseSlider" type="range" min="0" max="100" value="85" class="w-full" oninput="document.getElementById('denoiseVal').textContent = this.value + '%'; updatePromptPreview();" />
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. Render Passes Stack (All 9 Core Passes) -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i class="fa-solid fa-layer-group text-blue-500"></i> Render Passes (AOVs)
-          </h2>
-          <span id="activePassCountBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400">
-            0 Active
-          </span>
-        </div>
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-          Upload exported passes from V-Ray, Corona, Lumion, Enscape, or Blender Cycles.
-        </p>
-
-        <!-- Dynamic Render Passes Container -->
-        <div id="renderPassesList" class="space-y-2"></div>
-      </section>
-
-      <!-- 3. Atmosphere & Lighting Inspiration Reference -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i class="fa-solid fa-cloud-sun text-amber-500"></i> Atmosphere Reference
-          </h2>
-          <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            Mood Only • No Geometry
-          </span>
-        </div>
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-          Upload an architectural photography reference to transfer sky, sun angle, haze, and color grading without altering your building.
-        </p>
-
-        <div id="atmosphereDropzone" onclick="document.getElementById('atmosphereInput').click()" class="relative group cursor-pointer rounded-lg border border-dashed border-slate-300 dark:border-slate-600 hover:border-amber-500 p-2.5 text-center transition bg-white/50 dark:bg-studio-bg/60">
-          <input id="atmosphereInput" type="file" accept="image/*" class="hidden" onchange="handleAtmosphereUpload(event)" />
-          <div id="atmospherePlaceholder" class="py-2">
-            <i class="fa-regular fa-image text-lg text-slate-400 group-hover:text-amber-400 mb-1"></i>
-            <p class="text-[11px] font-medium text-slate-600 dark:text-slate-300">Upload Mood / Sky Reference</p>
-            <p class="text-[10px] text-slate-400">JPG, PNG, WEBP</p>
-          </div>
-          <div id="atmospherePreviewWrap" class="hidden relative">
-            <img id="atmospherePreviewImg" src="" alt="Atmosphere Reference" class="w-full h-24 object-cover rounded-md" />
-            <button type="button" onclick="event.stopPropagation(); removeAtmosphere();" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-black/75 text-white hover:bg-rose-600 text-xs flex items-center justify-center">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
+        <div>
+          <label for="sel-lighting" class="block text-xs font-semibold text-slate-600 mb-1">Lighting &amp; Time</label>
+          <select id="sel-lighting" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="warm golden hour afternoon sunlight with soft long shadows">Golden Hour Sun</option>
+            <option value="bright crisp midday natural daylight">Crisp Midday Sun</option>
+            <option value="soft diffused overcast daylight with even ambient shadows">Overcast Soft Light</option>
+            <option value="blue hour twilight with warm 3000K interior artificial lighting glowing through windows">Twilight + Interior Glow</option>
+            <option value="nighttime architectural lighting with warm exterior spotlights">Night Architectural</option>
+          </select>
         </div>
 
         <div>
-          <div class="flex justify-between text-[11px] mb-0.5">
-            <span class="text-slate-600 dark:text-slate-300">Lighting & Color Transfer</span>
-            <span id="atmoStrengthVal" class="font-mono text-amber-400">65%</span>
-          </div>
-          <input id="atmoStrengthSlider" type="range" min="0" max="100" value="65" class="w-full" oninput="document.getElementById('atmoStrengthVal').textContent = this.value + '%'; updatePromptPreview();" />
-        </div>
-      </section>
-
-    </aside>
-
-    <!-- ===================================================================== -->
-    <!-- CENTER VIEWPORT: SPLIT COMPARISON, PASS INSPECTOR & PROMPT PAYLOAD    -->
-    <!-- ===================================================================== -->
-    <section id="centerViewportCol" class="lg:col-span-4 flex flex-col bg-slate-100/70 dark:bg-studio-bg lg:h-[calc(100vh-54px)]">
-      
-      <!-- Viewport Top Toolbar -->
-      <div class="px-4 py-2.5 border-b border-slate-200 dark:border-studio-border bg-white/80 dark:bg-studio-panel/80 flex flex-wrap items-center justify-between gap-2">
-        <!-- View Tabs -->
-        <div class="flex items-center gap-1 bg-slate-100 dark:bg-studio-bg p-1 rounded-lg border border-slate-200 dark:border-studio-border">
-          <button onclick="switchViewportTab('render')" id="tabBtn-render" class="px-3 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition">
-            <i class="fa-solid fa-sliders mr-1.5"></i>Render Viewport
-          </button>
-          <button onclick="switchViewportTab('passes')" id="tabBtn-passes" class="px-3 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
-            <i class="fa-solid fa-border-all mr-1.5"></i>Pass Grid
-          </button>
-          <button onclick="switchViewportTab('prompt')" id="tabBtn-prompt" class="px-3 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">
-            <i class="fa-solid fa-code mr-1.5"></i>Prompt & Payload
-          </button>
+          <label for="sel-weather" class="block text-xs font-semibold text-slate-600 mb-1">Sky &amp; Weather</label>
+          <select id="sel-weather" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="clear sky with subtle wispy clouds">Clear Sky</option>
+            <option value="partly cloudy bright sky">Partly Cloudy</option>
+            <option value="post-rain atmosphere with slightly damp reflective ground surfaces">After Rain (Reflective)</option>
+            <option value="soft morning mist in the background">Morning Mist</option>
+          </select>
         </div>
 
-        <!-- Output Actions -->
-        <div class="flex items-center gap-2">
-          <button id="sendToBeautyBtn" onclick="sendOutputToBeauty()" disabled class="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-card text-slate-600 dark:text-slate-300 hover:border-blue-500 disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1.5" title="Use generated render as new Beauty base for iterative refinement">
-            <i class="fa-solid fa-rotate-left text-blue-500"></i>
-            <span class="hidden sm:inline">Use as Beauty</span>
-          </button>
-          <button id="downloadOutputBtn" onclick="downloadRenderOutput()" disabled class="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 disabled:pointer-events-none transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-download"></i>
-            <span>Export Render</span>
-          </button>
+        <div>
+          <label for="sel-camera" class="block text-xs font-semibold text-slate-600 mb-1">Camera &amp; Lens</label>
+          <select id="sel-camera" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="shot on 24mm architectural tilt-shift lens, crisp vertical lines">24mm Tilt-Shift (Sharp)</option>
+            <option value="shot on 35mm full-frame lens, natural human eye-level perspective">35mm Eye-Level</option>
+            <option value="shot on 50mm lens with subtle shallow depth of field">50mm Detail Focus</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="sel-entourage" class="block text-xs font-semibold text-slate-600 mb-1">Trees &amp; People</label>
+          <select id="sel-entourage" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="add realistic lush landscaping, natural trees, and subtle ambient foliage">Add Realistic Landscaping</option>
+            <option value="add realistic trees, greenery, and a few natural-scale walking people with motion blur">Add Trees + People</option>
+            <option value="keep the scene clean without adding extra people or objects">Clean (No Extra People)</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="sel-inspo-mode" class="block text-xs font-semibold text-slate-600 mb-1">Inspiration Usage</label>
+          <select id="sel-inspo-mode" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none">
+            <option value="match the overall lighting, color palette, mood, and rendering atmosphere">Lighting, Mood &amp; Palette</option>
+            <option value="match the sky, sunlight direction, and environmental atmosphere">Atmosphere &amp; Sky Only</option>
+            <option value="match the architectural photographic style, contrast, and realism">Photographic Style &amp; Tone</option>
+          </select>
         </div>
       </div>
-
-      <!-- Main Viewport Canvas Area -->
-      <div class="flex-1 relative overflow-hidden drafting-grid flex items-center justify-center p-4">
-        
-        <!-- TAB 1: RENDER & BEFORE/AFTER SPLIT VIEWPORT -->
-        <div id="viewTab-render" class="w-full h-full flex items-center justify-center relative">
-          
-          <!-- Empty State Prompt -->
-          <div id="viewportEmptyState" class="text-center max-w-md p-6 rounded-2xl border border-slate-200 dark:border-studio-border bg-white/90 dark:bg-studio-panel/90 backdrop-blur shadow-xl">
-            <div class="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto mb-3 text-xl">
-              <i class="fa-solid fa-building-columns"></i>
-            </div>
-            <h3 class="text-sm font-semibold mb-1">Upload Your Beauty Pass to Begin</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-              Start by uploading a base render or clay model screenshot into <strong>Beauty / RGB</strong> on the left, or load our sample architectural passes to test the compositor.
-            </p>
-            <div class="flex flex-wrap justify-center gap-2">
-              <button onclick="document.getElementById('passInput-beauty').click()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium rounded-lg transition">
-                <i class="fa-solid fa-upload mr-1.5"></i>Upload Beauty Pass
-              </button>
-              <button onclick="loadDemoArchitectureScene()" class="px-3.5 py-2 bg-slate-200 dark:bg-studio-card hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-medium rounded-lg transition">
-                Load Sample Scene
-              </button>
-            </div>
-          </div>
-
-          <!-- Interactive Comparison Container -->
-          <div id="comparisonStage" class="hidden relative max-w-full max-h-full rounded-xl overflow-hidden shadow-2xl border border-slate-300 dark:border-studio-border select-none">
-            <!-- Base Beauty Image (Bottom Layer / Left Side) -->
-            <img id="compBeautyImg" src="" alt="Beauty Base Pass" class="block max-w-full max-h-[68vh] w-auto h-auto object-contain" />
-            
-            <!-- AI Output Image (Top Clipped Layer / Right Side) -->
-            <div id="compOutputOverlay" class="hidden absolute inset-0 overflow-hidden" style="clip-path: inset(0 0 0 50%);">
-              <img id="compOutputImg" src="" alt="AI Rendered Output" class="w-full h-full object-contain" />
-            </div>
-
-            <!-- Badges -->
-            <div id="badgeBefore" class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur text-white text-[10px] font-mono uppercase tracking-wider border border-white/10">
-              Beauty Pass (Input)
-            </div>
-            <div id="badgeAfter" class="hidden absolute top-3 right-3 px-2.5 py-1 rounded-md bg-blue-600/90 backdrop-blur text-white text-[10px] font-mono uppercase tracking-wider border border-white/20">
-              Gemini AI Render
-            </div>
-
-            <!-- Interactive Split Slider Divider -->
-            <div id="splitDivider" class="hidden absolute inset-y-0 w-0.5 bg-white cursor-ew-resize z-20" style="left: 50%;">
-              <div class="split-handle absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg border border-slate-300">
-                <i class="fa-solid fa-arrows-left-right text-xs"></i>
-              </div>
-            </div>
-          </div>
-
-          <!-- Rendering Loading Overlay -->
-          <div id="renderingOverlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-md z-30 flex flex-col items-center justify-center p-6 text-center">
-            <div class="w-14 h-14 rounded-2xl border-2 border-blue-500/30 border-t-blue-500 animate-spin mb-4"></div>
-            <h4 class="text-sm font-semibold text-white mb-1">Synthesizing Architectural Render Passes...</h4>
-            <p id="renderProgressText" class="text-xs text-slate-400 font-mono max-w-md">
-              Locking structural geometry from Beauty/Depth/AO & applying PBR material shaders via Gemini...
-            </p>
-          </div>
-        </div>
-
-        <!-- TAB 2: PASS INSPECTOR GRID -->
-        <div id="viewTab-passes" class="hidden w-full h-full overflow-y-auto p-2">
-          <div id="passInspectorGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            <!-- Populated dynamically -->
-          </div>
-        </div>
-
-        <!-- TAB 3: PROMPT & MULTI-MODAL PAYLOAD INSPECTOR -->
-        <div id="viewTab-prompt" class="hidden w-full h-full overflow-y-auto p-2">
-          <div class="rounded-xl border border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-4 space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-2.5">
-              <div>
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-blue-500">Engineered Architectural Prompt & Payload</h3>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">Exact multi-modal instructions transmitted to Gemini to enforce zero structural deformation.</p>
-              </div>
-              <button onclick="copyPromptToClipboard()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-studio-card hover:bg-blue-600 hover:text-white transition flex items-center gap-1.5">
-                <i class="fa-regular fa-copy"></i> Copy Prompt
-              </button>
-            </div>
-            <pre id="promptPayloadPreview" class="text-[11px] font-mono leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-studio-bg p-3.5 rounded-lg border border-slate-200 dark:border-studio-border overflow-x-auto"></pre>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Viewport Bottom Telemetry Status Bar -->
-      <footer class="px-4 py-2 border-t border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1.5 text-emerald-500">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span id="statusGeomText">GEOM LOCK: 100%</span>
-          </span>
-          <span>|</span>
-          <span id="statusPassesText">PASSES: 0 LOADED</span>
-          <span>|</span>
-          <span id="statusResText">2K • 16:9</span>
-        </div>
-        <div id="statusTimerText">READY</div>
-      </footer>
     </section>
 
-    <!-- ===================================================================== -->
-    <!-- RIGHT SIDEBAR: MATERIAL ID MAPPER, PBR SLIDERS & SCENE PROMPT         -->
-    <!-- ===================================================================== -->
-    <aside class="lg:col-span-3 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-studio-border bg-white dark:bg-studio-panel p-3.5 space-y-4 lg:h-[calc(100vh-54px)] lg:overflow-y-auto">
-      
-      <!-- 1. Google Drive Texture Library Linker -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-2.5">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i class="fa-brands fa-google-drive text-emerald-500"></i> Google Drive Texture Library
-          </h2>
+    <!-- Step 4: Visual Legend Board + Ready-to-Copy Prompt -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Visual Material Legend Board -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">4A</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Visual Material Legend Sheet</h2>
+              <p class="text-xs text-slate-500">Download &amp; attach this image alongside your SketchUp shot + Material ID in Nano Banana</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-download-combined" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm transition" title="Best accuracy: combines Material ID + Legend into 1 image">
+              <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+              Download ID + Legend (2-Image Mode)
+            </button>
+            <button id="btn-download-legend" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 shadow-sm transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Download Legend PNG
+            </button>
+          </div>
         </div>
-        <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-          Link your shared studio Google Drive folder containing PBR texture maps (Albedo, Normal, Roughness) for reference & quick access.
-        </p>
-        <div class="flex gap-1.5">
-          <input id="gdriveLinkInput" type="url" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 text-xs bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500" oninput="saveGdriveLink()" />
-          <button type="button" onclick="openGdriveLink()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-500 border border-emerald-500/30 text-xs font-medium transition" title="Open Linked Google Drive Folder">
-            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+
+        <div class="rounded-xl border border-slate-200 overflow-hidden bg-slate-100">
+          <canvas id="legend-canvas" class="w-full h-auto block"></canvas>
+        </div>
+      </div>
+
+      <!-- Generated Nano Banana Prompt -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">4B</span>
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Auto-Built Nano Banana Prompt</h2>
+              <p class="text-xs text-slate-500">Generated automatically from your selectors</p>
+            </div>
+          </div>
+          <button id="btn-copy-prompt" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copy
           </button>
         </div>
-      </section>
 
-      <!-- 2. Material ID Mapper & PBR Properties -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <i class="fa-solid fa-swatchbook text-blue-500"></i> Material ID & PBR Shaders
-          </h2>
-          <div class="flex items-center gap-1">
-            <button type="button" onclick="openEyedropperModal()" class="px-2 py-1 rounded-md bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 text-[10px] font-medium transition flex items-center gap-1" title="Sample Color from Uploaded Material ID Pass">
-              <i class="fa-solid fa-eye-dropper"></i> Sample ID
-            </button>
-            <button type="button" onclick="addMaterialSlot()" class="px-2 py-1 rounded-md bg-slate-200 dark:bg-studio-bg hover:bg-blue-600 hover:text-white text-[10px] font-medium transition">
-              + Slot
-            </button>
-          </div>
+        <textarea id="prompt-output" readonly rows="12" class="w-full flex-1 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-800 font-mono focus:outline-none resize-none"></textarea>
+
+        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-900 space-y-1">
+          <p class="font-semibold flex items-center gap-1.5">
+            <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-600"></i>
+            How students use this in Gemini / Nano Banana:
+          </p>
+          <ol class="list-decimal list-inside space-y-0.5 text-[11px] text-indigo-800">
+            <li><strong>Best accuracy (2-Image Mode):</strong> Attach <strong>Image 1: SketchUp Shot</strong> + <strong>Image 2: Combined ID + Legend PNG</strong> (plus optional Inspiration image).</li>
+            <li>Or attach SketchUp Shot, Material ID, and Legend separately in that exact order, then paste the prompt.</li>
+          </ol>
         </div>
-
-        <!-- Material Slots Container -->
-        <div id="materialSlotsContainer" class="space-y-3"></div>
-      </section>
-
-      <!-- 3. Architectural Scene & Lighting Prompt -->
-      <section class="rounded-xl border border-slate-200 dark:border-studio-border bg-slate-50/70 dark:bg-studio-card p-3 space-y-2.5">
-        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-          <i class="fa-solid fa-sun text-amber-500"></i> Environment & Camera Prompt
-        </h2>
-
-        <!-- Quick Architectural Lighting Presets -->
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="applyArchPreset('golden')" class="text-[10px] px-2 py-1 rounded-md bg-white dark:bg-studio-bg border border-slate-200 dark:border-studio-border hover:border-amber-500 transition">Golden Hour</button>
-          <button type="button" onclick="applyArchPreset('overcast')" class="text-[10px] px-2 py-1 rounded-md bg-white dark:bg-studio-bg border border-slate-200 dark:border-studio-border hover:border-blue-400 transition">Nordic Overcast</button>
-          <button type="button" onclick="applyArchPreset('bluehour')" class="text-[10px] px-2 py-1 rounded-md bg-white dark:bg-studio-bg border border-slate-200 dark:border-studio-border hover:border-indigo-400 transition">Blue Hour Glow</button>
-          <button type="button" onclick="applyArchPreset('midday')" class="text-[10px] px-2 py-1 rounded-md bg-white dark:bg-studio-bg border border-slate-200 dark:border-studio-border hover:border-emerald-400 transition">Crisp Midday</button>
-          <button type="button" onclick="applyArchPreset('interior')" class="text-[10px] px-2 py-1 rounded-md bg-white dark:bg-studio-bg border border-slate-200 dark:border-studio-border hover:border-orange-400 transition">Minimalist Interior</button>
-        </div>
-
-        <textarea id="scenePromptInput" rows="3" placeholder="Describe surroundings, vegetation, sky, and camera optics (e.g., Architectural photography, 24mm tilt-shift lens, realistic context trees, wet pavement reflections)..." class="w-full text-xs bg-white dark:bg-studio-bg border border-slate-300 dark:border-studio-border rounded-lg p-2.5 focus:outline-none focus:border-blue-500 leading-relaxed" oninput="updatePromptPreview()">Architectural photography shot on 24mm tilt-shift lens, warm late afternoon sunlight casting crisp directional shadows, subtle atmospheric depth haze, realistic surrounding Mediterranean landscaping and textured concrete hardscape, ultra-photorealistic global illumination.</textarea>
-
-        <!-- Strict Architectural Guardrail Chips -->
-        <div>
-          <span class="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Active Design Preservation Guardrails:</span>
-          <div id="guardrailChips" class="flex flex-wrap gap-1.5"></div>
-        </div>
-      </section>
-
-      <!-- Primary Render Action Button -->
-      <div class="sticky bottom-0 pt-1 pb-2 bg-white dark:bg-studio-panel space-y-1.5">
-        <button id="renderBtn" onclick="executeGeminiRender()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold text-xs tracking-wide uppercase shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition active:scale-[0.99]">
-          <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <span>Render Architecture Shot</span>
-        </button>
-
-        <!-- 0-API-Key Gemini Web Handoff Button -->
-        <button id="sendToGeminiWebBtn" type="button" onclick="exportToGeminiWebNoApi()" class="w-full py-2.5 px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-600 hover:text-white text-emerald-500 font-semibold text-[11px] flex items-center justify-center gap-2 transition" title="Packages your passes & copies the geometry-locked prompt so you can paste directly into free gemini.google.com with no API key">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i>
-          <span>Open in Gemini Web (No API Key)</span>
-        </button>
       </div>
-
-    </aside>
-
+    </section>
   </main>
 
-  <!-- No-API-Key Gemini Web Handoff Modal -->
-  <div id="geminiWebHandoffModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-studio-panel border border-slate-200 dark:border-studio-border rounded-xl max-w-xl w-full p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-200 dark:border-studio-border pb-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-          </div>
-          <div>
-            <h3 class="font-semibold text-sm">Ready for Free Gemini Web (Zero API Key)</h3>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">Your composite pass sheet is downloaded & prompt is copied to clipboard</p>
-          </div>
-        </div>
-        <button onclick="toggleModal('geminiWebHandoffModal', false)" class="text-slate-400 hover:text-slate-200 p-1.5 rounded-lg">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
-        <div class="rounded-lg border border-slate-200 dark:border-studio-border bg-slate-950 p-2">
-          <img id="handoffSheetPreviewImg" src="" alt="Composite Pass Sheet" class="w-full h-36 object-contain rounded" />
-          <p class="text-[10px] font-mono text-center text-slate-400 mt-1">ArchRender_PassSheet.png (Downloaded)</p>
-        </div>
-        <ol class="space-y-2 text-xs text-slate-600 dark:text-slate-300 list-decimal pl-4">
-          <li><strong>Step 1 (Done):</strong> Your geometry-locked prompt is copied to your clipboard and <code class="font-mono text-[10px]">ArchRender_PassSheet.png</code> has been saved.</li>
-          <li><strong>Step 2:</strong> Click <strong>Launch gemini.google.com</strong> below (sign in with your free student Google account).</li>
-          <li><strong>Step 3:</strong> Drag/upload <code class="font-mono text-[10px]">ArchRender_PassSheet.png</code> into the chat box, press <strong>Ctrl + V</strong> to paste the prompt, and hit Enter!</li>
-        </ol>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-studio-border">
-        <button type="button" onclick="copyPromptToClipboard()" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-studio-border bg-slate-100 dark:bg-studio-card hover:border-blue-500 text-xs font-medium flex items-center gap-1.5">
-          <i class="fa-regular fa-copy"></i> Re-Copy Prompt
-        </button>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="toggleModal('geminiWebHandoffModal', false)" class="px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200">Close</button>
-          <a href="https://gemini.google.com/app" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow">
-            <span>Launch gemini.google.com</span>
-            <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <script>
-// ... existing code ... -->
-    // =========================================================================
-    // INITIALIZATION
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      // Restore API Key & Google Drive Link from localStorage
-      const savedKey = localStorage.getItem('archrender_gemini_key');
-      if (savedKey) {
-        document.getElementById('geminiApiKey').value = savedKey;
-        updateApiStatusBadge(savedKey);
-      } else {
-        // Default to 0-token Local PBR Pass Compositor when no API key is present
-        document.getElementById('geminiModel').value = 'local-pbr-compositor';
-      }
+    // Material Library with visual swatch colors & texture patterns
+    const MATERIAL_LIBRARY = {
+      'Concrete & Stone': [
+        { name: 'Board-Formed Concrete', swatch: '#9ca3af', pattern: 'lines', desc: 'architectural board-formed concrete with subtle formwork grain' },
+        { name: 'Smooth Cast Concrete', swatch: '#b4b8be', pattern: 'speckle', desc: 'smooth architectural cast-in-place concrete' },
+        { name: 'Warm Travertine Stone', swatch: '#dfd3c3', pattern: 'vein', desc: 'honed warm beige travertine stone cladding' },
+        { name: 'Dark Basalt / Slate', swatch: '#475569', pattern: 'speckle', desc: 'dark charcoal basalt stone tiles' },
+        { name: 'Exposed Red Brick', swatch: '#a84a3a', pattern: 'brick', desc: 'natural clay exposed red-terracotta brickwork' },
+        { name: 'White Stucco / Plaster', swatch: '#f3f4f6', pattern: 'speckle', desc: 'clean matte white architectural plaster' }
+      ],
+      'Wood & Timber': [
+        { name: 'Natural White Oak', swatch: '#c9a679', pattern: 'wood', desc: 'warm natural white oak timber planks' },
+        { name: 'Dark Walnut Slats', swatch: '#5c4033', pattern: 'wood', desc: 'rich dark walnut vertical wood slats' },
+        { name: 'Teak Exterior Decking', swatch: '#9c6b43', pattern: 'wood', desc: 'weathered golden teak exterior wood decking' },
+        { name: 'Charred Shou Sugi Ban', swatch: '#2b2b2b', pattern: 'wood', desc: 'charred dark cedar wood siding' }
+      ],
+      'Glass & Glazing': [
+        { name: 'Clear Architectural Glass', swatch: '#bae6fd', pattern: 'glass', desc: 'clear low-iron architectural glass with subtle sky reflections and visible interior depth' },
+        { name: 'Bronze Tinted Glass', swatch: '#9a8c7e', pattern: 'glass', desc: 'warm bronze-tinted curtain wall glazing' },
+        { name: 'Frosted / Translucent Glass', swatch: '#e2e8f0', pattern: 'glass', desc: 'acid-etched frosted translucent glass' }
+      ],
+      'Metal': [
+        { name: 'Matte Black Anodized Steel', swatch: '#1e293b', pattern: 'metal', desc: 'matte black powder-coated steel mullions and frames' },
+        { name: 'Brushed Aluminum', swatch: '#cbd5e1', pattern: 'metal', desc: 'brushed satin aluminum cladding panels' },
+        { name: 'Aged Brass / Bronze', swatch: '#b08d57', pattern: 'metal', desc: 'warm brushed architectural bronze metal' },
+        { name: 'Standing Seam Zinc', swatch: '#64748b', pattern: 'lines', desc: 'charcoal grey standing-seam zinc roofing' }
+      ],
+      'Landscape & Water': [
+        { name: 'Lush Lawn Grass', swatch: '#4d7c0f', pattern: 'speckle', desc: 'natural manicured green lawn grass' },
+        { name: 'Crushed Gravel / Paving', swatch: '#d6d3d1', pattern: 'speckle', desc: 'natural light grey crushed stone gravel' },
+        { name: 'Reflecting Pool Water', swatch: '#38bdf8', pattern: 'water', desc: 'calm clear architectural reflecting pool water with gentle ripples' },
+        { name: 'Asphalt / Driveway', swatch: '#374151', pattern: 'speckle', desc: 'realistic weathered dark asphalt pavement' }
+      ]
+    };
 
-      const savedDrive = localStorage.getItem('archrender_gdrive_link');
-// ... existing code ... -->
-    /**
-     * Full-Resolution Client-Side PBR Pass Compositor (0 API Tokens / Free Forever)
-     * Combines Beauty + Diffuse + AO (Multiply) + GI (Screen) + Reflection + Refraction + Z-Depth + Material ID Color Grading + Atmosphere Tint
-     */
-    function renderFullLocalPbrComposite() {
-      return new Promise((resolve) => {
-        const loadImg = (src) => new Promise((res) => {
-          if (!src) return res(null);
-          const im = new Image();
-          im.onload = () => res(im);
-          im.onerror = () => res(null);
-          im.src = src;
-        });
+    const FINISHES = ['Matte', 'Satin', 'Glossy / Reflective', 'Rough / Textured'];
 
-        Promise.all([
-          loadImg(state.passes['beauty']?.dataUrl),
-          state.passes['diffuse']?.active ? loadImg(state.passes['diffuse'].dataUrl) : Promise.resolve(null),
-          state.passes['ao']?.active ? loadImg(state.passes['ao'].dataUrl) : Promise.resolve(null),
-          state.passes['gi']?.active ? loadImg(state.passes['gi'].dataUrl) : Promise.resolve(null),
-          state.passes['reflection']?.active ? loadImg(state.passes['reflection'].dataUrl) : Promise.resolve(null),
-          state.passes['refraction']?.active ? loadImg(state.passes['refraction'].dataUrl) : Promise.resolve(null),
-          state.passes['zdepth']?.active ? loadImg(state.passes['zdepth'].dataUrl) : Promise.resolve(null),
-          state.passes['matid']?.active ? loadImg(state.passes['matid'].dataUrl) : Promise.resolve(null),
-          loadImg(state.atmosphere.dataUrl)
-        ]).then(([imgB, imgDiff, imgAo, imgGi, imgRefl, imgRefr, imgDepth, imgMatId, imgAtmo]) => {
-          if (!imgB) return resolve(null);
-          const c = document.createElement('canvas');
-          c.width = imgB.width;
-          c.height = imgB.height;
-          const ctx = c.getContext('2d');
+    function defaultPBR(category, finish) {
+      let bump = 30, reflect = 15, gloss = 25;
+      if (category === 'Glass & Glazing') { bump = 0; reflect = 85; gloss = 95; }
+      else if (category === 'Metal') { bump = 15; reflect = 65; gloss = 60; }
+      else if (category === 'Landscape & Water') { bump = 40; reflect = 35; gloss = 40; }
+      else if (category === 'Wood & Timber') { bump = 35; reflect = 20; gloss = 35; }
 
-          ctx.drawImage(imgB, 0, 0);
-
-          if (imgDiff) {
-            ctx.globalCompositeOperation = 'soft-light';
-            ctx.globalAlpha = (state.passes['diffuse'].weight / 100) * 0.45;
-            ctx.drawImage(imgDiff, 0, 0, c.width, c.height);
-          }
-
-          // Material ID PBR Specular & Glossiness Boost
-          if (imgMatId && state.materials.length > 0) {
-            const avgGloss = state.materials.reduce((acc, m) => acc + m.glossiness, 0) / state.materials.length;
-            const avgBump = state.materials.reduce((acc, m) => acc + m.bump, 0) / state.materials.length;
-            ctx.globalCompositeOperation = 'overlay';
-            ctx.globalAlpha = Math.min(0.28, (avgBump * 0.25) * (state.passes['matid'].weight / 100));
-            ctx.drawImage(imgMatId, 0, 0, c.width, c.height);
-
-            if (avgGloss > 0.45) {
-              ctx.globalCompositeOperation = 'screen';
-              ctx.globalAlpha = (avgGloss - 0.45) * 0.25;
-              ctx.drawImage(imgB, 0, 0, c.width, c.height);
-            }
-          }
-
-          if (imgAo) {
-            ctx.globalCompositeOperation = 'multiply';
-            ctx.globalAlpha = (state.passes['ao'].weight / 100) * 0.85;
-            ctx.drawImage(imgAo, 0, 0, c.width, c.height);
-          }
-          if (imgGi) {
-            ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = (state.passes['gi'].weight / 100) * 0.55;
-            ctx.drawImage(imgGi, 0, 0, c.width, c.height);
-          }
-          if (imgRefl) {
-            ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = (state.passes['reflection'].weight / 100) * 0.65;
-            ctx.drawImage(imgRefl, 0, 0, c.width, c.height);
-          }
-          if (imgRefr) {
-            ctx.globalCompositeOperation = 'lighten';
-            ctx.globalAlpha = (state.passes['refraction'].weight / 100) * 0.5;
-            ctx.drawImage(imgRefr, 0, 0, c.width, c.height);
-          }
-          if (imgDepth) {
-            ctx.globalCompositeOperation = 'screen';
-            ctx.globalAlpha = (state.passes['zdepth'].weight / 100) * 0.14;
-            ctx.drawImage(imgDepth, 0, 0, c.width, c.height);
-          }
-
-          // Atmosphere Reference Color Grading Transfer (Samples average mood color from Atmosphere image)
-          if (imgAtmo) {
-            const sampleCanvas = document.createElement('canvas');
-            sampleCanvas.width = 16;
-            sampleCanvas.height = 16;
-            const sCtx = sampleCanvas.getContext('2d');
-            sCtx.drawImage(imgAtmo, 0, 0, 16, 16);
-            const data = sCtx.getImageData(0, 0, 16, 16).data;
-            let r = 0, g = 0, b = 0;
-            for (let i = 0; i < data.length; i += 4) {
-              r += data[i]; g += data[i + 1]; b += data[i + 2];
-            }
-            const pxCount = data.length / 4;
-            const atmoWeight = (parseInt(document.getElementById('atmoStrengthSlider').value, 10) || 65) / 100;
-            ctx.globalCompositeOperation = 'soft-light';
-            ctx.globalAlpha = atmoWeight * 0.45;
-            ctx.fillStyle = `rgb(${Math.round(r / pxCount)}, ${Math.round(g / pxCount)}, ${Math.round(b / pxCount)})`;
-            ctx.fillRect(0, 0, c.width, c.height);
-          }
-
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.globalAlpha = 1.0;
-          resolve(c.toDataURL('image/png'));
-        });
-      });
+      if (finish === 'Glossy / Reflective') { reflect = Math.max(reflect, 75); gloss = Math.max(gloss, 85); }
+      else if (finish === 'Satin') { reflect = Math.max(reflect, 35); gloss = 55; }
+      else if (finish === 'Rough / Textured') { bump = Math.max(bump, 70); reflect = Math.min(reflect, 10); gloss = 15; }
+      else if (finish === 'Matte') { reflect = Math.min(reflect, 15); gloss = 20; }
+      return { bump, reflect, gloss };
     }
+    const MATERIAL_SCALES = [
+      { label: 'Standard Scale', value: 'standard architectural scale', tiles: 1 },
+      { label: 'Small / Fine (15–30 cm)', value: 'small fine scale (approx. 15-30 cm repeat)', tiles: 3 },
+      { label: 'Medium (60×60 cm)', value: 'medium tile/plank scale (approx. 60x60 cm)', tiles: 2 },
+      { label: 'Large (120×120 cm)', value: 'large format scale (approx. 120x120 cm)', tiles: 1 },
+      { label: 'Extra Large Slab (240+ cm)', value: 'extra-large slab scale (240+ cm seamless)', tiles: 1 }
+    ];
 
-    /**
-     * 0-API-Key Bridge: Builds a clean side-by-side Render Pass Reference Sheet
-     * (Beauty + Material ID + Z-Depth/AO), downloads it, copies the prompt, and opens Gemini Web.
-     */
-    async function exportToGeminiWebNoApi() {
-      const beauty = state.passes['beauty'];
-      if (!beauty || !beauty.dataUrl) {
-        showToast('Upload your Beauty / RGB pass first before exporting to Gemini Web.', 'warning');
-        return;
-      }
+    // App State
+    const state = {
+      activeTab: 'matid', // 'matid' | 'shot' | 'shadow' | 'lines' | 'inspo'
+      shotCanvas: document.createElement('canvas'),
+      matIdCanvas: document.createElement('canvas'),
+      shadowCanvas: document.createElement('canvas'),
+      linesCanvas: document.createElement('canvas'),
+      inspoCanvas: document.createElement('canvas'),
+      hasShadow: false,
+      shadowName: '',
+      hasLines: false,
+      linesName: '',
+      hasInspo: false,
+      inspoName: '',
+      mappings: [],
+      nextId: 1
+    };
 
-      const loadImg = (src) => new Promise((res) => {
-        if (!src) return res(null);
-        const im = new Image();
-        im.onload = () => res(im);
-        im.onerror = () => res(null);
-        im.src = src;
-      });
+    // DOM Elements
+    const viewportCanvas = document.getElementById('viewport-canvas');
+    const legendCanvas = document.getElementById('legend-canvas');
+    const mappingsList = document.getElementById('mappings-list');
+    const emptyMappings = document.getElementById('empty-mappings');
+    const mappingCount = document.getElementById('mapping-count');
+    const promptOutput = document.getElementById('prompt-output');
+    const canvasHint = document.getElementById('canvas-hint');
 
-      const [imgB, imgMat, imgDepth, imgAo] = await Promise.all([
-        loadImg(beauty.dataUrl),
-        state.passes['matid']?.active ? loadImg(state.passes['matid'].dataUrl) : Promise.resolve(null),
-        state.passes['zdepth']?.active ? loadImg(state.passes['zdepth'].dataUrl) : Promise.resolve(null),
-        state.passes['ao']?.active ? loadImg(state.passes['ao'].dataUrl) : Promise.resolve(null)
-      ]);
-
-      const extraPasses = [
-        imgMat ? { label: 'MATERIAL ID MASK', img: imgMat } : null,
-        imgDepth ? { label: 'Z-DEPTH PASS', img: imgDepth } : null,
-        imgAo ? { label: 'AMBIENT OCCLUSION', img: imgAo } : null
-      ].filter(Boolean);
-
-      const sheetCanvas = document.createElement('canvas');
-      const ctx = sheetCanvas.getContext('2d');
-
-      if (extraPasses.length === 0) {
-        sheetCanvas.width = imgB.width;
-        sheetCanvas.height = imgB.height;
-        ctx.drawImage(imgB, 0, 0);
-      } else {
-        // Main Beauty on left (70% width), stacked auxiliary passes on right (30% width)
-        const mainW = Math.min(1280, imgB.width);
-        const mainH = Math.round(imgB.height * (mainW / imgB.width));
-        const sideW = Math.round(mainW * 0.42);
-        sheetCanvas.width = mainW + sideW;
-        sheetCanvas.height = mainH;
-
-        ctx.fillStyle = '#090b0e';
-        ctx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
-        ctx.drawImage(imgB, 0, 0, mainW, mainH);
-
-        const slotH = Math.floor(mainH / extraPasses.length);
-        extraPasses.forEach((item, idx) => {
-          const y = idx * slotH;
-          ctx.drawImage(item.img, mainW + 4, y + 2, sideW - 6, slotH - 4);
-          ctx.fillStyle = 'rgba(0,0,0,0.72)';
-          ctx.fillRect(mainW + 8, y + 6, 135, 18);
-          ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 10px monospace';
-          ctx.fillText(item.label, mainW + 13, y + 18);
-        });
-      }
-
-      const sheetUrl = sheetCanvas.toDataURL('image/png');
-      document.getElementById('handoffSheetPreviewImg').src = sheetUrl;
-
-      // 1. Download composite pass sheet
-      const a = document.createElement('a');
-      a.href = sheetUrl;
-      a.download = 'ArchRender_PassSheet.png';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-
-      // 2. Copy tailored Gemini Web prompt to clipboard
-      const webPrompt = `Render ONLY the primary main view on the left side of the attached reference sheet into a photorealistic architectural photograph (use the smaller right-hand panels strictly as Material ID / Depth / AO masks—do NOT include split panels in the final image).\n\n${buildArchitecturalPrompt()}`;
-      const temp = document.createElement('textarea');
-      temp.value = webPrompt;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
-
-      toggleModal('geminiWebHandoffModal', true);
-      showToast('Pass sheet downloaded & prompt copied! Paste into Gemini Web.', 'success');
-    }
-
-    function sendOutputToBeauty() {
-      if (!state.outputDataUrl) return;
-      state.passes['beauty'].dataUrl = state.outputDataUrl;
-      state.passes['beauty'].mimeType = 'image/png';
-      state.passes['beauty'].fileName = 'iterative_render_pass.png';
-      state.passes['beauty'].active = true;
-
-      renderPassListUI();
-      renderPassInspectorGrid();
-      displayBeautyInViewport(state.outputDataUrl);
-      updateStatusAndPreview();
-      showToast('Rendered output promoted to Beauty Base Pass for iterative refinement.', 'success');
-    }
-
-    function downloadRenderOutput() {
-      if (!state.outputDataUrl) return;
-      const a = document.createElement('a');
-      a.href = state.outputDataUrl;
-      a.download = `ArchRender_AI_${new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    }
-
-    // =========================================================================
-    // DEMO ARCHITECTURAL SCENE GENERATOR (CLIENT-SIDE PROCEDURAL PASSES)
-    // =========================================================================
-    function loadDemoArchitectureScene() {
-      // Generates crisp modernist pavilion architectural Beauty, Material ID, Z-Depth, and AO passes on HTML5 Canvas
-      const w = 960, h = 540;
-
-      // 1. Beauty / Clay Pass
-      const cBeauty = document.createElement('canvas');
-      cBeauty.width = w; cBeauty.height = h;
-      const ctxB = cBeauty.getContext('2d');
-      ctxB.fillStyle = '#cbd5e1'; ctxB.fillRect(0, 0, w, h); // Sky
-      ctxB.fillStyle = '#94a3b8'; ctxB.fillRect(0, 380, w, 160); // Ground plaza
-      // Modernist Concrete Cantilever Roof
-      ctxB.fillStyle = '#e2e8f0'; ctxB.fillRect(140, 150, 680, 36);
-      // Lower Concrete Volume
-      ctxB.fillStyle = '#cbd5e1'; ctxB.fillRect(180, 186, 260, 194);
-      // Curtain Wall Glazing
-      ctxB.fillStyle = '#475569'; ctxB.fillRect(440, 186, 320, 194);
-      // Window Mullions
-      ctxB.strokeStyle = '#1e293b'; ctxB.lineWidth = 4;
-      for (let x = 440; x <= 760; x += 64) {
-        ctxB.beginPath(); ctxB.moveTo(x, 186); ctxB.lineTo(x, 380); ctxB.stroke();
-      }
-      // Timber Louvers
-      ctxB.fillStyle = '#78350f';
-      for (let x = 200; x < 410; x += 18) {
-        ctxB.fillRect(x, 210, 8, 140);
-      }
-
-      // 2. Material ID Pass (Flat Cryptomatte Colors matching default slots)
-      const cMat = document.createElement('canvas');
-      cMat.width = w; cMat.height = h;
-      const ctxM = cMat.getContext('2d');
-      ctxM.fillStyle = '#000000'; ctxM.fillRect(0, 0, w, h);
-      ctxM.fillStyle = '#334155'; ctxM.fillRect(0, 380, w, 160); // Ground
-      ctxM.fillStyle = '#e11d48'; ctxM.fillRect(140, 150, 680, 36); // Concrete Roof
-      ctxM.fillStyle = '#e11d48'; ctxM.fillRect(180, 186, 260, 194); // Concrete Wall
-      ctxM.fillStyle = '#0284c7'; ctxM.fillRect(440, 186, 320, 194); // Glazing
-      ctxM.fillStyle = '#d97706';
-      for (let x = 200; x < 410; x += 18) {
-        ctxM.fillRect(x, 210, 8, 140); // Timber Louvers
-      }
-
-      // 3. Z-Depth Pass
-      const cDepth = document.createElement('canvas');
-      cDepth.width = w; cDepth.height = h;
-      const ctxD = cDepth.getContext('2d');
-      ctxD.fillStyle = '#050505'; ctxD.fillRect(0, 0, w, h); // Far sky
-      const grad = ctxD.createLinearGradient(0, 380, 0, 540);
-      grad.addColorStop(0, '#777777'); grad.addColorStop(1, '#ffffff');
-      ctxD.fillStyle = grad; ctxD.fillRect(0, 380, w, 160);
-      ctxD.fillStyle = '#b5b5b5'; ctxD.fillRect(140, 150, 680, 230);
-
-      // 4. Ambient Occlusion Pass
-      const cAo = document.createElement('canvas');
-      cAo.width = w; cAo.height = h;
-      const ctxA = cAo.getContext('2d');
-      ctxA.fillStyle = '#ffffff'; ctxA.fillRect(0, 0, w, h);
-      ctxA.fillStyle = 'rgba(0,0,0,0.45)';
-      ctxA.fillRect(180, 186, 580, 14); // Under-cantilever soffit shadow
-      ctxA.fillRect(175, 372, 595, 10); // Ground contact shadow
-
-      state.passes['beauty'] = { active: true, weight: 100, dataUrl: cBeauty.toDataURL('image/png'), mimeType: 'image/png', fileName: 'Pavilion_Beauty.png' };
-      state.passes['matid'] = { active: true, weight: 95, dataUrl: cMat.toDataURL('image/png'), mimeType: 'image/png', fileName: 'Pavilion_MatID.png' };
-      state.passes['zdepth'] = { active: true, weight: 85, dataUrl: cDepth.toDataURL('image/png'), mimeType: 'image/png', fileName: 'Pavilion_ZDepth.png' };
-      state.passes['ao'] = { active: true, weight: 80, dataUrl: cAo.toDataURL('image/png'), mimeType: 'image/png', fileName: 'Pavilion_AO.png' };
-
-      renderPassListUI();
-      renderPassInspectorGrid();
-      displayBeautyInViewport(state.passes['beauty'].dataUrl);
-      updateStatusAndPreview();
-      refreshMergedCompositeCanvas();
-      showToast('Loaded Sample Modernist Pavilion (Beauty, MatID, Z-Depth, AO)', 'success');
-    }
-
-    // =========================================================================
-    // HELPERS: PRESETS, THEME, CLIPBOARD, TOASTS & STORAGE
-    // =========================================================================
-    function applyArchPreset(type) {
-      const presets = {
-        golden: 'Architectural photography shot on 24mm tilt-shift lens, warm golden hour sunlight at 15-degree elevation casting long dramatic shadows, glowing interior warm 3000K lights, golden atmospheric haze, ultra-photorealistic.',
-        overcast: 'Soft diffused Nordic overcast daylight, even shadowless illumination highlighting concrete board-form texture and subtle specular reflections on wet stone paving, calm minimalist architectural photography.',
-        bluehour: 'Twilight blue hour architectural photography, deep cobalt evening sky, warm glowing interior architectural lighting shining through Low-E glazing, crisp reflections on surrounding water and plaza.',
-        midday: 'Bright crisp midday Mediterranean sun, high-contrast sharp architectural shadows, clear azure sky, vibrant natural vegetation and travertine stone textures, 24mm architectural lens.',
-        interior: 'Minimalist architectural interior photography, soft natural daylight streaming through floor-to-ceiling glazing, subtle volumetric dust motes, natural oak and raw concrete tactile textures, 28mm perspective.'
-      };
-      document.getElementById('scenePromptInput').value = presets[type] || '';
-      updatePromptPreview();
-    }
-
-    function switchViewportTab(tab) {
-      ['render', 'passes', 'prompt'].forEach(t => {
-        const view = document.getElementById(`viewTab-${t}`);
-        const btn = document.getElementById(`tabBtn-${t}`);
-        if (t === tab) {
-          view.classList.remove('hidden');
-          btn.className = 'px-3 py-1 rounded-md text-xs font-medium bg-blue-600 text-white shadow-sm transition';
-        } else {
-          view.classList.add('hidden');
-          btn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
-        }
-      });
-      if (tab === 'passes') renderPassInspectorGrid();
-      if (tab === 'prompt') updatePromptPreview();
-    }
-
-    function handleApiKeyInput() {
-      const key = document.getElementById('geminiApiKey').value.trim();
-      localStorage.setItem('archrender_gemini_key', key);
-      updateApiStatusBadge(key);
-    }
-
-    function updateApiStatusBadge(key) {
-      const badge = document.getElementById('apiStatusBadge');
-      if (key && key.length > 15) {
-        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20';
-        badge.textContent = 'Connected';
-      } else {
-        badge.className = 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20';
-        badge.textContent = '0-Key Local / Web Mode';
-      }
-    }
-
-    function togglePasswordVisibility() {
-      const input = document.getElementById('geminiApiKey');
-      const icon = document.getElementById('eyeIcon');
-      if (input.type === 'password') {
-        input.type = 'text';
-        icon.className = 'fa-solid fa-eye-slash';
-      } else {
-        input.type = 'password';
-        icon.className = 'fa-solid fa-eye';
-      }
-    }
-
-    function clearApiKey() {
-      localStorage.removeItem('archrender_gemini_key');
-      document.getElementById('geminiApiKey').value = '';
-      document.getElementById('geminiModel').value = 'local-pbr-compositor';
-      updateApiStatusBadge('');
-      showToast('Saved API key cleared. Switched to 0-Key Local PBR Mode.', 'info');
-    }
-
-    function saveGdriveLink() {
-      const url = document.getElementById('gdriveLinkInput').value.trim();
-      localStorage.setItem('archrender_gdrive_link', url);
-    }
-
-    function openGdriveLink() {
-      const url = document.getElementById('gdriveLinkInput').value.trim();
-      if (!url) {
-        showToast('Paste your shared Google Drive folder URL first.', 'warning');
-        return;
-      }
-      window.open(url, '_blank', 'noopener');
-    }
-
-    function toggleTheme() {
-      document.documentElement.classList.toggle('dark');
-    }
-
-    function toggleModal(modalId, show) {
-      const el = document.getElementById(modalId);
-      if (!el) return;
-      if (show) {
-        el.classList.remove('hidden');
-        el.classList.add('flex');
-      } else {
+    // Helper: Toast
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
         el.classList.add('hidden');
         el.classList.remove('flex');
-      }
+      }, 2200);
     }
 
-    function displayBeautyInViewport(dataUrl) {
-// ... existing code ... -->
+    // Color Helpers
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function colorDist(c1, c2) {
+      return Math.sqrt((c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2);
+    }
+
+    function getColorName(r, g, b) {
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      if (max - min < 22) {
+        if (max < 55) return 'Black / Dark Charcoal';
+        if (max < 130) return 'Dark Grey';
+        if (max < 210) return 'Light Grey';
+        return 'White';
+      }
+      if (r > g + 40 && r > b + 40) return g > 120 ? 'Orange' : 'Red';
+      if (r > 180 && g > 150 && b < 100) return 'Yellow / Amber';
+      if (g > r + 25 && g > b + 25) return 'Green';
+      if (b > r + 30 && g > 140) return 'Cyan / Sky Blue';
+      if (b > r + 35 && b > g + 20) return 'Blue';
+      if (r > 130 && b > 130 && g < 110) return 'Purple / Magenta';
+      if (r > 120 && g > 70 && b < 70) return 'Brown';
+      return 'Colored';
+    }
+
+    function guessMaterialFromColor(r, g, b) {
+      // Heuristic to give students a smart starting suggestion
+      if (b > 170 && r < 140 && g > 130) return { category: 'Glass & Glazing', material: 'Clear Architectural Glass', zone: 'Windows / Glass', finish: 'Glossy / Reflective' };
+      if (g > r + 25 && g > b + 20) return { category: 'Landscape & Water', material: 'Lush Lawn Grass', zone: 'Lawn / Greenery', finish: 'Rough / Textured' };
+      if (r > 170 && g > 100 && g < 180 && b < 110) return { category: 'Wood & Timber', material: 'Natural White Oak', zone: 'Timber Cladding', finish: 'Matte' };
+      if (r > 160 && g < 100 && b < 100) return { category: 'Concrete & Stone', material: 'Exposed Red Brick', zone: 'Accent Wall', finish: 'Rough / Textured' };
+      if (r < 75 && g < 75 && b < 85) return { category: 'Metal', material: 'Matte Black Anodized Steel', zone: 'Window Frames', finish: 'Matte' };
+      if (r > 200 && g > 190 && b > 170) return { category: 'Concrete & Stone', material: 'White Stucco / Plaster', zone: 'Main Wall', finish: 'Matte' };
+      return { category: 'Concrete & Stone', material: 'Board-Formed Concrete', zone: 'Structure', finish: 'Matte' };
+    }
+
+    // Generate Built-in Sample Architectural Pavilion + Matching Material ID
+    function loadSampleScene() {
+      const W = 800, H = 500;
+      state.shotCanvas.width = W;
+      state.shotCanvas.height = H;
+      state.matIdCanvas.width = W;
+      state.matIdCanvas.height = H;
+
+      const sctx = state.shotCanvas.getContext('2d');
+      const mctx = state.matIdCanvas.getContext('2d');
+
+      // --- Draw SketchUp Clay/Hidden-Line Perspective ---
+      sctx.fillStyle = '#f8fafc';
+      sctx.fillRect(0, 0, W, H);
+      // Sky horizon
+      sctx.fillStyle = '#e2e8f0';
+      sctx.fillRect(0, 0, W, 330);
+      // Ground plane
+      sctx.fillStyle = '#d1d5db';
+      sctx.fillRect(0, 330, W, 170);
+      // Pool / Patio
+      sctx.fillStyle = '#e5e7eb';
+      sctx.beginPath();
+      sctx.moveTo(120, 360); sctx.lineTo(680, 360); sctx.lineTo(740, 470); sctx.lineTo(60, 470);
+      sctx.closePath();
+      sctx.fill();
+      // Main concrete volume
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(150, 160, 320, 170);
+      // Upper cantilevered roof
+      sctx.fillStyle = '#f1f5f9';
+      sctx.fillRect(110, 120, 560, 40);
+      // Timber accent volume
+      sctx.fillStyle = '#e2e8f0';
+      sctx.fillRect(470, 160, 170, 170);
+      // Large glazing
+      sctx.fillStyle = '#cbd5e1';
+      sctx.fillRect(180, 185, 250, 145);
+      // SketchUp dark crisp edges
+      sctx.strokeStyle = '#1e293b';
+      sctx.lineWidth = 2;
+      sctx.strokeRect(110, 120, 560, 40);
+      sctx.strokeRect(150, 160, 320, 170);
+      sctx.strokeRect(470, 160, 170, 170);
+      sctx.strokeRect(180, 185, 250, 145);
+      // Mullions
+      sctx.beginPath();
+      sctx.moveTo(263, 185); sctx.lineTo(263, 330);
+      sctx.moveTo(346, 185); sctx.lineTo(346, 330);
+      sctx.stroke();
+      // Pool outline
+      sctx.beginPath();
+      sctx.moveTo(120, 360); sctx.lineTo(680, 360); sctx.lineTo(740, 470); sctx.lineTo(60, 470);
+      sctx.closePath();
+      sctx.stroke();
+
+      // --- Draw Matching Flat Material ID ---
+      mctx.fillStyle = '#E5E7EB'; // Sky/BG
+      mctx.fillRect(0, 0, W, 330);
+      mctx.fillStyle = '#22C55E'; // Grass
+      mctx.fillRect(0, 330, W, 170);
+      // Patio/Water
+      mctx.fillStyle = '#0EA5E9';
+      mctx.beginPath();
+      mctx.moveTo(120, 360); mctx.lineTo(680, 360); mctx.lineTo(740, 470); mctx.lineTo(60, 470);
+      mctx.closePath();
+      mctx.fill();
+      // Concrete main wall
+      mctx.fillStyle = '#EF4444';
+      mctx.fillRect(150, 160, 320, 170);
+      // Roof fascia
+      mctx.fillStyle = '#1E293B';
+      mctx.fillRect(110, 120, 560, 40);
+      // Timber volume
+      mctx.fillStyle = '#F59E0B';
+      mctx.fillRect(470, 160, 170, 170);
+      // Glass
+      mctx.fillStyle = '#38BDF8';
+      mctx.fillRect(180, 185, 250, 145);
+      // Mullions
+      mctx.fillStyle = '#1E293B';
+      mctx.fillRect(260, 185, 6, 145);
+      mctx.fillRect(343, 185, 6, 145);
+
+      document.getElementById('shot-filename').textContent = 'Sample Pavilion (SketchUp)';
+      document.getElementById('matid-filename').textContent = 'Sample Material ID (6 zones)';
+
+      // Pre-populate clean mappings for the sample
+      state.mappings = [
+        { id: 1, hex: '#EF4444', r: 239, g: 68, b: 68, zoneName: 'Main Facade Wall', category: 'Concrete & Stone', material: 'Board-Formed Concrete', finish: 'Matte' },
+        { id: 2, hex: '#F59E0B', r: 245, g: 158, b: 11, zoneName: 'Right Accent Volume', category: 'Wood & Timber', material: 'Natural White Oak', finish: 'Matte' },
+        { id: 3, hex: '#38BDF8', r: 56, g: 189, b: 248, zoneName: 'Curtain Wall Glass', category: 'Glass & Glazing', material: 'Clear Architectural Glass', finish: 'Glossy / Reflective' },
+        { id: 4, hex: '#1E293B', r: 30, g: 41, b: 59, zoneName: 'Roof Fascia & Mullions', category: 'Metal', material: 'Matte Black Anodized Steel', finish: 'Matte' },
+        { id: 5, hex: '#22C55E', r: 34, g: 197, b: 94, zoneName: 'Surrounding Ground', category: 'Landscape & Water', material: 'Lush Lawn Grass', finish: 'Rough / Textured' },
+        { id: 6, hex: '#0EA5E9', r: 14, g: 165, b: 233, zoneName: 'Front Pool / Terrace', category: 'Landscape & Water', material: 'Reflecting Pool Water', finish: 'Glossy / Reflective' }
+      ];
+      state.nextId = 7;
+
+      renderAll();
+    }
+
+    // Load User Image into Offscreen Canvas
+    function handleImageUpload(file, targetCanvas, labelId, kind) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1200;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          targetCanvas.width = Math.round(img.width * scale);
+          targetCanvas.height = Math.round(img.height * scale);
+          const ctx = targetCanvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, targetCanvas.width, targetCanvas.height);
+          document.getElementById(labelId).textContent = file.name;
+          if (kind === 'matid') {
+            state.activeTab = 'matid';
+            updateTabs();
+            autoDetectColors();
+          } else if (kind === 'shadow') {
+            state.hasShadow = true;
+            state.shadowName = file.name;
+            state.activeTab = 'shadow';
+            updateTabs();
+            renderViewport();
+            renderPrompt();
+            showToast('Shadow Pass loaded');
+          } else if (kind === 'lines') {
+            state.hasLines = true;
+            state.linesName = file.name;
+            state.activeTab = 'lines';
+            updateTabs();
+            renderViewport();
+            renderPrompt();
+            showToast('Lines / Edges Pass loaded');
+          } else if (kind === 'inspo') {
+            state.hasInspo = true;
+            state.inspoName = file.name;
+            state.activeTab = 'inspo';
+            updateTabs();
+            renderViewport();
+            renderPrompt();
+            showToast('Inspiration image loaded');
+          } else {
+            state.activeTab = 'shot';
+            updateTabs();
+            renderViewport();
+            renderLegendBoard();
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Auto-detect dominant flat colors in Material ID
+    function autoDetectColors() {
+      const w = state.matIdCanvas.width;
+      const h = state.matIdCanvas.height;
+      if (!w || !h) return;
+
+      const ctx = state.matIdCanvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const buckets = new Map();
+      const step = Math.max(2, Math.floor((w * h) / 12000));
+
+      for (let i = 0; i < data.length; i += 4 * step) {
+        const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+        if (a < 128) continue;
+        // Quantize slightly to absorb JPEG compression noise
+        const qr = Math.round(r / 12) * 12;
+        const qg = Math.round(g / 12) * 12;
+        const qb = Math.round(b / 12) * 12;
+        const key = `${qr},${qg},${qb}`;
+        const entry = buckets.get(key) || { rSum: 0, gSum: 0, bSum: 0, count: 0 };
+        entry.rSum += r;
+        entry.gSum += g;
+        entry.bSum += b;
+        entry.count++;
+        buckets.set(key, entry);
+      }
+
+      const sorted = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
+      const picked = [];
+      for (const b of sorted) {
+        const avg = {
+          r: Math.round(b.rSum / b.count),
+          g: Math.round(b.gSum / b.count),
+          b: Math.round(b.bSum / b.count)
+        };
+        // Skip near-pure white sky background if we already have colors, or merge close colors
+        if (picked.some(p => colorDist(p, avg) < 42)) continue;
+        picked.push(avg);
+        if (picked.length >= 8) break;
+      }
+
+      state.mappings = picked.map((c, idx) => {
+        const guess = guessMaterialFromColor(c.r, c.g, c.b);
+        return {
+          id: state.nextId++,
+          hex: rgbToHex(c.r, c.g, c.b),
+          r: c.r, g: c.g, b: c.b,
+          zoneName: idx === 0 ? 'Zone 1 (Largest)' : guess.zone,
+          category: guess.category,
+          material: guess.material,
+          finish: guess.finish
+        };
+      });
+
+      renderAll();
+      showToast(`Detected ${state.mappings.length} Material ID colors`);
+    }
+
+    // Eyedropper click on Material ID canvas
+    viewportCanvas.addEventListener('click', (e) => {
+      if (state.activeTab !== 'matid') return;
+      const rect = viewportCanvas.getBoundingClientRect();
+      const x = Math.floor(((e.clientX - rect.left) / rect.width) * viewportCanvas.width);
+      const y = Math.floor(((e.clientY - rect.top) / rect.height) * viewportCanvas.height);
+      const ctx = state.matIdCanvas.getContext('2d');
+      const px = ctx.getImageData(x, y, 1, 1).data;
+      const c = { r: px[0], g: px[1], b: px[2] };
+      const hex = rgbToHex(c.r, c.g, c.b);
+
+      const existing = state.mappings.find(m => colorDist(m, c) < 28);
+      if (existing) {
+        showToast(`Color ${existing.hex} is already in your list`);
+        return;
+      }
+
+      const guess = guessMaterialFromColor(c.r, c.g, c.b);
+      state.mappings.push({
+        id: state.nextId++,
+        hex,
+        r: c.r, g: c.g, b: c.b,
+        zoneName: guess.zone,
+        category: guess.category,
+        material: guess.material,
+        finish: guess.finish
+      });
+      renderAll();
+      showToast(`Added color ${hex}`);
+    });
+
+    function renderViewport() {
+      const missingPass =
+        (state.activeTab === 'inspo' && !state.hasInspo && 'No Inspiration Image uploaded yet — upload one above (optional)') ||
+        (state.activeTab === 'shadow' && !state.hasShadow && 'No Shadow Pass uploaded yet — upload one above (optional)') ||
+        (state.activeTab === 'lines' && !state.hasLines && 'No Lines / Edges Pass uploaded yet — upload one above (optional)');
+
+      if (missingPass) {
+        viewportCanvas.width = 800;
+        viewportCanvas.height = 420;
+        const ctx = viewportCanvas.getContext('2d');
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 800, 420);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(missingPass, 400, 210);
+        ctx.textAlign = 'left';
+      } else {
+        const map = {
+          matid: state.matIdCanvas,
+          shot: state.shotCanvas,
+          shadow: state.shadowCanvas,
+          lines: state.linesCanvas,
+          inspo: state.inspoCanvas
+        };
+        const src = map[state.activeTab] || state.matIdCanvas;
+        viewportCanvas.width = src.width;
+        viewportCanvas.height = src.height;
+        const ctx = viewportCanvas.getContext('2d');
+        ctx.drawImage(src, 0, 0);
+      }
+      canvasHint.classList.toggle('hidden', state.activeTab !== 'matid');
+      viewportCanvas.classList.toggle('eyedropper', state.activeTab === 'matid');
+    }
+
+    function updateTabs() {
+      const activeCls = 'px-2 py-1 rounded-md text-[11px] font-semibold bg-white text-slate-900 shadow-sm transition';
+      const idleCls = 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('tab-matid').className = state.activeTab === 'matid' ? activeCls : idleCls;
+      document.getElementById('tab-shot').className = state.activeTab === 'shot' ? activeCls : idleCls;
+      document.getElementById('tab-shadow').className = state.activeTab === 'shadow' ? activeCls : idleCls;
+      document.getElementById('tab-lines').className = state.activeTab === 'lines' ? activeCls : idleCls;
+      document.getElementById('tab-inspo').className = state.activeTab === 'inspo' ? activeCls : idleCls;
+    }
+
+    function getMaterialObj(category, matName) {
+      const list = MATERIAL_LIBRARY[category] || [];
+      return list.find(m => m.name === matName) || list[0] || { swatch: '#9ca3af', pattern: 'speckle', desc: matName };
+    }
+
+    function renderMappings() {
+      mappingCount.textContent = `${state.mappings.length} color${state.mappings.length === 1 ? '' : 's'}`;
+      if (state.mappings.length === 0) {
+        mappingsList.classList.add('hidden');
+        emptyMappings.classList.remove('hidden');
+        return;
+      }
+      mappingsList.classList.remove('hidden');
+      emptyMappings.classList.add('hidden');
+
+      mappingsList.innerHTML = state.mappings.map(m => {
+        const matObj = getMaterialObj(m.category, m.material);
+        const catOptions = Object.keys(MATERIAL_LIBRARY).map(cat =>
+          `<option value="${cat}" ${cat === m.category ? 'selected' : ''}>${cat}</option>`
+        ).join('');
+        const matOptions = (MATERIAL_LIBRARY[m.category] || []).map(item =>
+          `<option value="${item.name}" ${item.name === m.material ? 'selected' : ''}>${item.name}</option>`
+        ).join('');
+        const finOptions = FINISHES.map(f =>
+          `<option value="${f}" ${f === m.finish ? 'selected' : ''}>${f}</option>`
+        ).join('');
+        const curScale = m.scale || 'Standard Scale';
+        const scaleOptions = MATERIAL_SCALES.map(sc =>
+          `<option value="${sc.label}" ${sc.label === curScale ? 'selected' : ''}>${sc.label}</option>`
+        ).join('');
+
+        const customRow = m.customTextureUrl
+          ? `<div class="flex items-center justify-between gap-2 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2.5 py-1.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <img src="${m.customTextureUrl}" alt="Custom material" class="w-7 h-7 rounded object-cover border border-black/15 shrink-0" />
+                <div class="min-w-0">
+                  <p class="text-[11px] font-semibold text-indigo-950 truncate">${(m.customTextureName || 'Custom material').replace(/</g, '&lt;')}</p>
+                  <p class="text-[10px] text-indigo-700">Using uploaded material image</p>
+                </div>
+              </div>
+              <button type="button" data-action="clear-texture" class="text-[11px] font-semibold text-indigo-700 hover:text-rose-600 px-1.5 py-0.5 rounded transition shrink-0">Use Preset</button>
+            </div>`
+          : '';
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5" data-id="${m.id}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-7 h-7 rounded-lg border border-black/15 shadow-inner shrink-0" style="background:${m.hex}" title="Material ID Color ${m.hex}"></div>
+                <input type="text" data-field="zoneName" value="${m.zoneName.replace(/"/g, '&quot;')}" class="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none" placeholder="Zone name (e.g. Facade)" />
+              </div>
+              <span class="text-[11px] font-mono text-slate-500 shrink-0">${m.hex}</span>
+              <button type="button" data-action="remove" class="p-1 text-slate-400 hover:text-rose-600 rounded-md transition" title="Remove color">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            ${customRow}
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 ${m.customTextureUrl ? 'opacity-60' : ''}">
+              <select data-field="category" ${m.customTextureUrl ? 'disabled' : ''} class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none">
+                ${catOptions}
+              </select>
+              <div class="flex items-center gap-1.5 sm:col-span-1">
+                <span class="w-4 h-4 rounded border border-black/15 shrink-0" style="background:${matObj.swatch}"></span>
+                <select data-field="material" ${m.customTextureUrl ? 'disabled' : ''} class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none">
+                  ${matOptions}
+                </select>
+              </div>
+              <select data-field="finish" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none">
+                ${finOptions}
+              </select>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select data-field="scale" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none" title="Material Scale">
+                ${scaleOptions}
+              </select>
+              <input type="text" data-field="customSize" value="${(m.customSize || '').replace(/"/g, '&quot;')}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 focus:border-indigo-500 focus:outline-none" placeholder="Exact size (e.g. 60×60 cm)" />
+            </div>
+            ${(() => {
+              const def = defaultPBR(m.category, m.finish);
+              const bump = m.bump ?? def.bump;
+              const reflect = m.reflect ?? def.reflect;
+              const gloss = m.gloss ?? def.gloss;
+              return `
+                <div class="grid grid-cols-3 gap-2 rounded-lg bg-white border border-slate-200/80 px-2.5 py-2">
+                  <div>
+                    <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600 mb-0.5">
+                      <span>Bump</span><span data-val="bump" class="font-mono text-slate-800">${bump}%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="${bump}" data-field="bump" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600 mb-0.5">
+                      <span>Reflect</span><span data-val="reflect" class="font-mono text-slate-800">${reflect}%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="${reflect}" data-field="reflect" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between text-[10px] font-semibold text-slate-600 mb-0.5">
+                      <span>Glossiness</span><span data-val="gloss" class="font-mono text-slate-800">${gloss}%</span>
+                    </div>
+                    <input type="range" min="0" max="100" value="${gloss}" data-field="gloss" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+                  </div>
+                </div>
+              `;
+            })()}
+            <div class="flex items-center justify-between pt-0.5">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                <span>${m.customTextureUrl ? 'Replace Material Image' : 'Upload Material Image'}</span>
+                <input type="file" accept="image/*" data-action="upload-texture" class="hidden" />
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Event delegation on mappings list
+    mappingsList.addEventListener('change', (e) => {
+      const card = e.target.closest('[data-id]');
+      if (!card) return;
+      const id = Number(card.dataset.id);
+      const item = state.mappings.find(m => m.id === id);
+      if (!item) return;
+
+      if (e.target.dataset.action === 'upload-texture') {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            item.customTextureImg = img;
+            item.customTextureUrl = ev.target.result;
+            item.customTextureFileName = file.name;
+            item.customTextureName = file.name.replace(/\.[^/.]+$/, '');
+            renderMappings();
+            renderLegendBoard();
+            renderPrompt();
+            showToast(`Attached material image to ${item.zoneName || item.hex}`);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
+      const field = e.target.dataset.field;
+      if (!field) return;
+      item[field] = e.target.value;
+      if (field === 'category') {
+        item.material = MATERIAL_LIBRARY[item.category][0].name;
+        const pbr = defaultPBR(item.category, item.finish);
+        item.bump = pbr.bump; item.reflect = pbr.reflect; item.gloss = pbr.gloss;
+      }
+      if (field === 'finish') {
+        const pbr = defaultPBR(item.category, item.finish);
+        item.bump = pbr.bump; item.reflect = pbr.reflect; item.gloss = pbr.gloss;
+      }
+      renderMappings();
+      renderLegendBoard();
+      renderPrompt();
+    });
+
+    mappingsList.addEventListener('input', (e) => {
+      const field = e.target.dataset.field;
+      if (!['zoneName', 'customSize', 'bump', 'reflect', 'gloss'].includes(field)) return;
+      const card = e.target.closest('[data-id]');
+      if (!card) return;
+      const item = state.mappings.find(m => m.id === Number(card.dataset.id));
+      if (item) {
+        if (field === 'bump' || field === 'reflect' || field === 'gloss') {
+          item[field] = Number(e.target.value);
+          const badge = card.querySelector(`[data-val="${field}"]`);
+          if (badge) badge.textContent = `${item[field]}%`;
+        } else {
+          item[field] = e.target.value;
+        }
+        renderLegendBoard();
+        renderPrompt();
+      }
+    });
+
+    mappingsList.addEventListener('click', (e) => {
+      const clearBtn = e.target.closest('[data-action="clear-texture"]');
+      if (clearBtn) {
+        const card = clearBtn.closest('[data-id]');
+        const item = state.mappings.find(m => m.id === Number(card.dataset.id));
+        if (item) {
+          delete item.customTextureImg;
+          delete item.customTextureUrl;
+          delete item.customTextureName;
+          renderMappings();
+          renderLegendBoard();
+          renderPrompt();
+          showToast('Switched back to preset material');
+        }
+        return;
+      }
+
+      const btn = e.target.closest('[data-action="remove"]');
+      if (!btn) return;
+      const card = btn.closest('[data-id]');
+      const id = Number(card.dataset.id);
+      state.mappings = state.mappings.filter(m => m.id !== id);
+      renderAll();
+    });
+
+    // Draw procedural texture swatch on Legend Canvas
+    function drawSwatchTexture(ctx, x, y, w, h, color, pattern) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+
+      ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      if (pattern === 'wood') {
+        for (let i = 6; i < h; i += 7) {
+          ctx.beginPath();
+          ctx.moveTo(x, y + i);
+          ctx.bezierCurveTo(x + w * 0.3, y + i - 2, x + w * 0.7, y + i + 2, x + w, y + i);
+          ctx.stroke();
+        }
+      } else if (pattern === 'brick') {
+        for (let row = 0; row < 4; row++) {
+          const ry = y + row * (h / 4);
+          ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x + w, ry); ctx.stroke();
+          const offset = (row % 2) * (w / 4);
+          for (let col = 0; col < 2; col++) {
+            const rx = x + offset + col * (w / 2);
+            ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry + h / 4); ctx.stroke();
+          }
+        }
+      } else if (pattern === 'glass') {
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.2, y); ctx.lineTo(x + w * 0.5, y);
+        ctx.lineTo(x + w * 0.2, y + h); ctx.lineTo(x, y + h);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pattern === 'lines') {
+        for (let i = 8; i < w; i += 10) {
+          ctx.beginPath(); ctx.moveTo(x + i, y); ctx.lineTo(x + i, y + h); ctx.stroke();
+        }
+      } else if (pattern === 'water') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 10; i < h; i += 12) {
+          ctx.beginPath();
+          ctx.moveTo(x + 4, y + i);
+          ctx.quadraticCurveTo(x + w / 2, y + i - 4, x + w - 4, y + i);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = 'rgba(15,23,42,0.2)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
+
+    // Render Visual Material Legend PNG (2x High-DPI for crisp non-pixelated export)
+    function renderLegendBoard() {
+      const W = 960;
+      const rows = Math.max(1, state.mappings.length);
+      const rowH = 68;
+      const headerH = 76;
+      const pad = 28;
+      const H = headerH + rows * rowH + pad;
+      const DPR = 2;
+
+      legendCanvas.width = W * DPR;
+      legendCanvas.height = H * DPR;
+      const ctx = legendCanvas.getContext('2d');
+      ctx.scale(DPR, DPR);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      // White crisp card background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+
+      // Header bar
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(0, 0, W, headerH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 22px Inter, sans-serif';
+      ctx.fillText('MATERIAL ID VISUAL LEGEND', pad, 34);
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '500 13px Inter, sans-serif';
+      ctx.fillText('Match each Material ID color on the left to its target architectural material & finish on the right', pad, 56);
+
+      if (state.mappings.length === 0) {
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 15px Inter, sans-serif';
+        ctx.fillText('Pick colors from your Material ID image to generate the visual legend.', pad, headerH + 40);
+        return;
+      }
+
+      state.mappings.forEach((m, i) => {
+        const y = headerH + 14 + i * rowH;
+        const matObj = getMaterialObj(m.category, m.material);
+
+        // Row background
+        ctx.fillStyle = i % 2 === 0 ? '#F8FAFC' : '#FFFFFF';
+        ctx.fillRect(pad, y, W - pad * 2, rowH - 8);
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.strokeRect(pad, y, W - pad * 2, rowH - 8);
+
+        // 1. Material ID Color Box
+        ctx.fillStyle = m.hex;
+        ctx.fillRect(pad + 12, y + 10, 44, 36);
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        ctx.strokeRect(pad + 12, y + 10, 44, 36);
+
+        // Hex label
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 12px monospace';
+        ctx.fillText(m.hex, pad + 68, y + 33);
+
+        // Arrow
+        ctx.fillStyle = '#6366F1';
+        ctx.font = 'bold 18px Inter, sans-serif';
+        ctx.fillText('→', pad + 142, y + 34);
+
+        const scaleObj = MATERIAL_SCALES.find(sc => sc.label === (m.scale || 'Standard Scale')) || MATERIAL_SCALES[0];
+        const sizeLabel = (m.customSize && m.customSize.trim()) ? m.customSize.trim() : scaleObj.label;
+
+        // 2. Target Material Swatch (Custom Image or Preset Swatch)
+        if (m.customTextureImg) {
+          const sx = pad + 176, sy = y + 10, sw = 56, sh = 36;
+          const tiles = scaleObj.tiles || 1;
+          const tw = sw / tiles, th = sh / tiles;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(sx, sy, sw, sh);
+          ctx.clip();
+          for (let r = 0; r < tiles; r++) {
+            for (let c = 0; c < tiles; c++) {
+              ctx.drawImage(m.customTextureImg, sx + c * tw, sy + r * th, tw, th);
+            }
+          }
+          ctx.restore();
+          ctx.strokeStyle = 'rgba(15,23,42,0.25)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx, sy, sw, sh);
+        } else {
+          drawSwatchTexture(ctx, pad + 176, y + 10, 56, 36, matObj.swatch, matObj.pattern);
+        }
+
+        // 3. Material Name + Zone + Finish + Scale
+        const displayTitle = m.customTextureUrl
+          ? `${m.customTextureName || 'Custom Material'} (${m.finish})`
+          : `${m.material} (${m.finish})`;
+        const defPbr = defaultPBR(m.category, m.finish);
+        const bVal = m.bump ?? defPbr.bump, rVal = m.reflect ?? defPbr.reflect, gVal = m.gloss ?? defPbr.gloss;
+        const pbrLabel = `Bump ${bVal}% • Reflect ${rVal}% • Gloss ${gVal}%`;
+        const displaySub = m.customTextureUrl
+          ? `Zone: ${m.zoneName || 'Surface'}  •  Scale: ${sizeLabel}  •  ${pbrLabel}`
+          : `Zone: ${m.zoneName || 'Surface'}  •  Scale: ${sizeLabel}  •  ${pbrLabel}`;
+
+        ctx.fillStyle = '#0F172A';
+        ctx.font = 'bold 15px Inter, sans-serif';
+        ctx.fillText(displayTitle, pad + 248, y + 27);
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 12px Inter, sans-serif';
+        ctx.fillText(displaySub, pad + 248, y + 45);
+      });
+    }
+
+    // Build Clean Structured Prompt for Nano Banana (embeds color names, hex, material names, uploaded image names, scale & inspiration)
+    function renderPrompt() {
+      const style = document.getElementById('sel-style').value;
+      const lighting = document.getElementById('sel-lighting').value;
+      const weather = document.getElementById('sel-weather').value;
+      const camera = document.getElementById('sel-camera').value;
+      const entourage = document.getElementById('sel-entourage').value;
+      const inspoMode = document.getElementById('sel-inspo-mode').value;
+      const preserve = document.getElementById('opt-preserve').checked;
+
+      const mappingLines = state.mappings.map(m => {
+        const colorName = getColorName(m.r, m.g, m.b);
+        const scaleObj = MATERIAL_SCALES.find(sc => sc.label === (m.scale || 'Standard Scale')) || MATERIAL_SCALES[0];
+        const scaleText = (m.customSize && m.customSize.trim())
+          ? `real-world size ${m.customSize.trim()}`
+          : scaleObj.value;
+        const defPbr = defaultPBR(m.category, m.finish);
+        const bVal = m.bump ?? defPbr.bump, rVal = m.reflect ?? defPbr.reflect, gVal = m.gloss ?? defPbr.gloss;
+        const pbrText = `bump/relief ${bVal}%, reflection ${rVal}%, glossiness ${gVal}%`;
+        if (m.customTextureUrl) {
+          const texFile = m.customTextureFileName || (m.customTextureName || 'uploaded-material');
+          return `- ${colorName} (${m.hex}) — ${m.zoneName || 'Surface'}: Apply the uploaded material texture "${texFile}" (shown in the Visual Material Legend next to ${m.hex}), ${m.finish.toLowerCase()} finish (${pbrText}), scaled to ${scaleText}.`;
+        }
+        const matObj = getMaterialObj(m.category, m.material);
+        return `- ${colorName} (${m.hex}) — ${m.zoneName || 'Surface'}: Apply ${m.material} (${matObj.desc}), ${m.finish.toLowerCase()} finish (${pbrText}), at ${scaleText}.`;
+      }).join('\n');
+
+      let imgIdx = 1;
+      const roleLines = [
+        `- Image ${imgIdx++}: SketchUp perspective geometry base (this is the ONLY image to render).`,
+        `- Image ${imgIdx++}: Material ID color mask + Visual Material Legend (strictly a hidden zone map—NEVER leave any flat red, green, blue, purple, or yellow mask colors on walls, roofs, trims, or frames).`
+      ];
+      if (state.hasShadow) {
+        roleLines.push(`- Image ${imgIdx++} (Shadow Pass "${state.shadowName}"): Use strictly for sun direction, cast shadow placement, and ambient occlusion depth.`);
+      }
+      if (state.hasLines) {
+        roleLines.push(`- Image ${imgIdx++} (Lines / Edges Pass "${state.linesName}"): Use strictly as a structural edge guide to keep window mullions, railings, roof lines, and corners razor-sharp—do not render black wireframe outlines.`);
+      }
+      if (state.hasInspo) {
+        roleLines.push(`- Image ${imgIdx++} (Inspiration "${state.inspoName}"): Mood & style reference — ${inspoMode}.`);
+      }
+
+      const lines = [
+        `Edit ONLY Image 1 (the SketchUp perspective shot) and transform it into a ${style}.`,
+        ``,
+        `ATTACHED IMAGE ROLES (attach in this exact order, do not mix them up):`,
+        ...roleLines,
+        ``,
+        `EXACT MATERIAL ASSIGNMENTS (replace 100% of each Material ID color zone):`,
+        mappingLines || '- (Pick Material ID colors above to populate material assignments)',
+        `- Any remaining unmapped Material ID colors or thin trim/parapet edges: Replace completely with realistic neutral architectural plaster, stone, or dark anodized metal trim—zero flat mask colors allowed.`,
+        ``,
+        `Lighting & Atmosphere: ${lighting}, under a ${weather}.`,
+        `Camera & Composition: ${camera}.`,
+        `Surroundings: ${entourage}.`
+      ];
+
+      if (preserve) {
+        lines.push(`Strict Constraint: Keep the exact building geometry, proportions, window openings, and camera perspective from the SketchUp shot unchanged.`);
+      }
+
+      promptOutput.value = lines.join('\n');
+    }
+
+    function renderAll() {
+      updateTabs();
+      renderViewport();
+      renderMappings();
+      renderLegendBoard();
+      renderPrompt();
+    }
+
+    // Bind Controls
+    document.getElementById('tab-matid').addEventListener('click', () => {
+      state.activeTab = 'matid';
+      updateTabs();
+      renderViewport();
+    });
+    document.getElementById('tab-shot').addEventListener('click', () => {
+      state.activeTab = 'shot';
+      updateTabs();
+      renderViewport();
+    });
+    document.getElementById('tab-shadow').addEventListener('click', () => {
+      state.activeTab = 'shadow';
+      updateTabs();
+      renderViewport();
+    });
+    document.getElementById('tab-lines').addEventListener('click', () => {
+      state.activeTab = 'lines';
+      updateTabs();
+      renderViewport();
+    });
+    document.getElementById('tab-inspo').addEventListener('click', () => {
+      state.activeTab = 'inspo';
+      updateTabs();
+      renderViewport();
+    });
+    document.getElementById('input-shot').addEventListener('change', (e) => {
+      handleImageUpload(e.target.files[0], state.shotCanvas, 'shot-filename', 'shot');
+    });
+    document.getElementById('input-matid').addEventListener('change', (e) => {
+      handleImageUpload(e.target.files[0], state.matIdCanvas, 'matid-filename', 'matid');
+    });
+    document.getElementById('input-shadow').addEventListener('change', (e) => {
+      handleImageUpload(e.target.files[0], state.shadowCanvas, 'shadow-filename', 'shadow');
+    });
+    document.getElementById('input-lines').addEventListener('change', (e) => {
+      handleImageUpload(e.target.files[0], state.linesCanvas, 'lines-filename', 'lines');
+    });
+    document.getElementById('input-inspo').addEventListener('change', (e) => {
+      handleImageUpload(e.target.files[0], state.inspoCanvas, 'inspo-filename', 'inspo');
+    });
+    document.getElementById('btn-autodetect').addEventListener('click', autoDetectColors);
+    document.getElementById('btn-load-sample').addEventListener('click', () => {
+      loadSampleScene();
+      showToast('Loaded sample SketchUp shot & Material ID');
+    });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.mappings = [];
+      renderAll();
+      showToast('Cleared material mappings');
+    });
+
+    ['sel-style', 'sel-lighting', 'sel-weather', 'sel-camera', 'sel-entourage', 'sel-inspo-mode', 'opt-preserve'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderPrompt);
+    });
+
+    document.getElementById('btn-download-legend').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'material-id-legend.png';
+      link.href = legendCanvas.toDataURL('image/png');
+      link.click();
+      showToast('Downloaded material-id-legend.png');
+    });
+
+    document.getElementById('btn-download-combined').addEventListener('click', () => {
+      const matW = state.matIdCanvas.width || 800;
+      const matH = state.matIdCanvas.height || 500;
+      const legW = legendCanvas.width;
+      const legH = legendCanvas.height;
+
+      const panelW = 1000;
+      const scaledMatH = Math.round((matH / matW) * panelW);
+      const outW = panelW + legW + 60;
+      const outH = Math.max(scaledMatH + 100, legH + 40);
+
+      const c = document.createElement('canvas');
+      c.width = outW;
+      c.height = outH;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillRect(0, 0, outW, outH);
+
+      // Left: Material ID header + image
+      ctx.fillStyle = '#0F172A';
+      ctx.fillRect(20, 20, panelW, 56);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillText('MATERIAL ID ZONE MAP (DO NOT RENDER THESE COLORS)', 40, 56);
+      ctx.drawImage(state.matIdCanvas, 20, 76, panelW, scaledMatH);
+      ctx.strokeStyle = '#CBD5E1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 76, panelW, scaledMatH);
+
+      // Right: Legend
+      ctx.drawImage(legendCanvas, panelW + 40, 20, legW, legH);
+
+      const link = document.createElement('a');
+      link.download = 'material-id-and-legend-combined.png';
+      link.href = c.toDataURL('image/png');
+      link.click();
+      showToast('Downloaded combined ID + Legend PNG');
+    });
+
+    document.getElementById('btn-copy-prompt').addEventListener('click', async () => {
+      const text = promptOutput.value;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Prompt copied to clipboard');
+      } catch {
+        promptOutput.select();
+        document.execCommand('copy');
+        showToast('Prompt copied to clipboard');
+      }
+    });
+
+    // Init
+    loadSampleScene();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
